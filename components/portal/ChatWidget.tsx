@@ -670,13 +670,21 @@ export default function ChatWidget({ embed = false }: { embed?: boolean }) {
         resetConversationContext();
         return;
       }
-      await res.json().catch(() => ({}));
+      const out: unknown = await res.json().catch(() => ({}));
       setDisplayMessages((prev) =>
         prev.map((m, i) => (i === index ? { ...m, proposalStatus: "done" } : m))
       );
+      // 인사 작업은 HR 응답의 message(예: 시프트 변경 적용일 안내)가 있으면 그대로 보여 준다
+      const hrMessage =
+        op?.app === "hr" && out && typeof out === "object"
+          ? (out as { message?: unknown }).message
+          : undefined;
       appendDisplay({
         role: "assistant",
-        text: `${opLabel} 완료되었습니다.`,
+        text:
+          typeof hrMessage === "string" && hrMessage.trim()
+            ? hrMessage.trim()
+            : `${opLabel} 완료되었습니다.`,
         createdAt: Date.now(),
       });
       // 작업 완료 → 다음 작업이 깨끗한 맥락에서 시작하도록 초기화.
