@@ -98,6 +98,7 @@ function buildSystemPrompt(schemas: SchemaOp[]): string {
   lines.push("[조회 가능 항목 — 인사(HR) 전용] (근태·직원·연차·출장·결재 정보를 물을 때만 아래 형식으로 조회를 요청한다. 재고·장비 조회에는 절대 사용하지 말고 도구를 호출한다)");
   lines.push("★ 본인 정보 조회는 절대 거부하지 마라. 사용자가 본인의 연차·근태·신청·결재 등 인사 정보를 물으면 '권한이 없다'·'접근할 수 없다'·'인사 시스템을 확인하라'고 답하지 마라. 너는 아래 항목으로 로그인한 사용자 본인의 정보를 안전하게 조회할 수 있다 — 반드시 해당 <<READ>>를 출력하라.");
   lines.push('- my_annual_leave : 본인 잔여 연차. 부르는 말: "내 연차", "남은 연차", "연차 며칠 남았어"');
+  lines.push('  · 응답의 latePenalty(지각 차감 일수)가 0보다 크면, 잔여(remaining)는 지각 차감을 뺀 값이라는 것과 지각 차감 일수를 함께 안내한다.');
   lines.push('- external_work : 전사 외근 신청 현황. 부르는 말: "외근 현황", "외근 누가 신청했어", "외근 목록"');
   lines.push('- attendance_categories : 근태 항목 종류(휴가·외근·병가 등). 부르는 말: "근태 항목 뭐 있어", "휴가 종류"');
   lines.push('- employee_list : 직원 목록/검색. 부르는 말: "직원 목록", "OOO 직원 정보". 이름/사번 일부로 검색하려면 params.search를 넣는다. 예: <<READ>>{"queryId":"employee_list","params":{"search":"홍길동"}}<<END>>');
