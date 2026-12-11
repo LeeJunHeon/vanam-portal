@@ -9,8 +9,9 @@ services:
       dockerfile: Dockerfile
     container_name: portal-nextjs
     restart: unless-stopped
+    # 사내망 직접 접속 차단 — 접속은 Caddy(8080)/도메인 경유. NAS 내부 점검용으로만 127.0.0.1 에 연다
     ports:
-      - "3999:3000"
+      - "127.0.0.1:3999:3000"
     environment:
       NEXTAUTH_URL: ${NEXTAUTH_URL}
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
