@@ -59,3 +59,27 @@ model Employee {
   @@map("employees")
   @@schema("hr")
 }
+
+// 개발자용 챗봇 기록 (portal 스키마, 테이블은 prisma/sql/2026-12-14_dev_chat_logs.sql)
+// 응답 본문·쿠키는 남기지 않는다.
+model DevChatLog {
+  id             BigInt   @id @default(autoincrement())
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  userEmail      String   @map("user_email") @db.VarChar(255)
+  conversationId String   @map("conversation_id") @db.VarChar(100)
+  kind           String   @db.VarChar(20)
+  userText       String?  @map("user_text") @db.VarChar(1000)
+  tool           String?  @db.VarChar(50)
+  appKey         String?  @map("app_key") @db.VarChar(30)
+  method         String?  @db.VarChar(10)
+  path           String?  @db.VarChar(500)
+  status         Int?
+  durationMs     Int?     @map("duration_ms")
+  neurons        Float?
+  note           String?  @db.VarChar(300)
+
+  @@index([createdAt], map: "idx_dev_chat_logs_created_at")
+  @@index([userEmail], map: "idx_dev_chat_logs_user_email")
+  @@map("dev_chat_logs")
+  @@schema("portal")
+}

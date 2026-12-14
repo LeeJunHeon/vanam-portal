@@ -83,3 +83,4 @@ Thumbs.db
 # NAS 배포 기록(deploy 스크립트가 쓴다)
 .deploy-state
 .deploy-state.tmp
+/lib/generated/

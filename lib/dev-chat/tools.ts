@@ -1,0 +1,159 @@
+// 개발자용 챗봇 도구 3개: list_apps, get_api_catalog, call_api
+import { findDevChatApp, listDevChatApps } from "@/lib/dev-chat/apps";
+import { blockedReason } from "@/lib/dev-chat/blocklist";
+import { callAppApi } from "@/lib/dev-chat/http";
+import { savePending } from "@/lib/dev-chat/pending";
+import { checkApiPath } from "@/lib/dev-chat/url-guard";
+import type { ApiRequest, RunContext, ToolCall, ToolOutcome } from "@/lib/dev-chat/types";
+
+const CATALOG_PATH = "/api/api-catalog";
+// 사용법 안내는 목록이 잘리면 안 되므로 일반 응답보다 넉넉하게 넘긴다
+const CATALOG_MAX_CHARS = 24_000;
+const ALLOWED_METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
+const CONFIRM_METHODS = new Set(["PUT", "PATCH", "DELETE"]);
+
+/** 모델에게 알려 줄 도구 정의(OpenAI 호환 형식) */
+export const TOOL_DEFINITIONS = [
+  {
+    type: "function",
+    function: {
+      name: "list_apps",
+      description: "부를 수 있는 앱 목록(key·이름·설명)을 돌려준다.",
+      parameters: { type: "object", properties: {} },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "get_api_catalog",
+      description: "앱의 화면용 API 사용법. path·method 없이 부르면 목록, 함께 주면 그 API 의 상세(source 포함).",
+      parameters: {
+        type: "object",
+        properties: {
+          app: { type: "string", description: "앱 key" },
+          path: { type: "string", description: "예: /api/logs" },
+          method: { type: "string", enum: ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+        },
+        required: ["app"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "call_api",
+      description: "로그인한 직원 권한으로 앱의 화면용 API 를 부른다. PUT/PATCH/DELETE 는 사용자 확인 후 실행된다.",
+      parameters: {
+        type: "object",
+        properties: {
+          app: { type: "string", description: "앱 key" },
+          method: { type: "string", enum: ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+          path: { type: "string", description: "/api/ 로 시작하는 경로(동적 부분은 실제 값으로 채움)" },
+          query: { type: "object", description: "쿼리 값" },
+          body: { type: "object", description: "JSON 본문" },
+        },
+        required: ["app", "method", "path"],
+      },
+    },
+  },
+];
+
+/** 도구 인자(JSON 문자열)를 객체로 읽는다. 실패하면 빈 객체. */
+function parseArgs(raw: unknown): Record<string, unknown> {
+  if (raw && typeof raw === "object") return raw as Record<string, unknown>;
+  try {
+    const v: unknown = JSON.parse(typeof raw === "string" ? raw : "{}");
+    return v && typeof v === "object" ? (v as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** 오류를 모델용 문자열로 만든다. */
+function fail(error: string, extra: Partial<ToolOutcome> = {}): ToolOutcome {
+  return { content: JSON.stringify({ error }), ...extra };
+}
+
+/** list_apps */
+function listApps(): ToolOutcome {
+  const apps = listDevChatApps().map((a) => ({ key: a.key, name: a.name, description: a.description }));
+  return { content: JSON.stringify(apps) };
+}
+
+/** get_api_catalog: 그 앱의 /api/api-catalog 를 직원 쿠키로 조회한다. */
+async function getApiCatalog(args: Record<string, unknown>, ctx: RunContext): Promise<ToolOutcome> {
+  const app = findDevChatApp(args.app);
+  if (!app) return fail("알 수 없는 앱입니다. list_apps 로 확인하세요.");
+  const query: Record<string, string> = {};
+  if (typeof args.path === "string" && args.path) query.path = args.path;
+  if (typeof args.method === "string" && args.method) query.method = args.method.toUpperCase();
+  const started = Date.now();
+  const r = await callAppApi(app, "GET", CATALOG_PATH, {
+    query,
+    cookieHeader: ctx.cookieHeader,
+    remainingMs: ctx.deadline - started,
+    maxChars: CATALOG_MAX_CHARS,
+  });
+  const meta = { appKey: app.key, method: "GET", path: CATALOG_PATH, status: r.status };
+  return { content: r.content, ...meta, durationMs: Date.now() - started };
+}
+
+/** call_api 인자를 검사해 요청으로 만든다. 문제가 있으면 오류 문구. */
+export function validateCall(args: Record<string, unknown>): ApiRequest | string {
+  const app = findDevChatApp(args.app);
+  if (!app) return "알 수 없는 앱입니다. list_apps 로 확인하세요.";
+  const method = typeof args.method === "string" ? args.method.toUpperCase() : "";
+  if (!ALLOWED_METHODS.has(method)) return "허용되지 않는 메서드입니다.";
+  const pathCheck = checkApiPath(args.path);
+  if (!pathCheck.ok) return pathCheck.error;
+  const path = args.path as string;
+  const reason = blockedReason(app.key, path);
+  if (reason) return `차단된 경로입니다(${reason}).`;
+  return { app: app.key, method, path, query: args.query as Record<string, unknown>, body: args.body };
+}
+
+/** 검사를 마친 요청을 실제로 실행한다(보류 실행에도 쓴다). */
+export async function executeRequest(req: ApiRequest, ctx: RunContext): Promise<ToolOutcome> {
+  const app = findDevChatApp(req.app);
+  if (!app) return fail("알 수 없는 앱입니다.");
+  const started = Date.now();
+  const r = await callAppApi(app, req.method, req.path, {
+    query: req.query,
+    body: req.body,
+    cookieHeader: ctx.cookieHeader,
+    remainingMs: ctx.deadline - started,
+  });
+  const meta = { appKey: app.key, method: req.method, path: req.path, status: r.status };
+  return { content: r.content, ...meta, durationMs: Date.now() - started };
+}
+
+/** call_api: GET·POST 는 바로 실행, PUT/PATCH/DELETE 는 보류로 저장하고 확인을 요청한다. */
+async function callApi(args: Record<string, unknown>, ctx: RunContext): Promise<ToolOutcome> {
+  const req = validateCall(args);
+  if (typeof req === "string") return fail(req, { appKey: String(args.app ?? ""), path: String(args.path ?? "") });
+  if (!CONFIRM_METHODS.has(req.method)) return executeRequest(req, ctx);
+  savePending(ctx.userEmail, ctx.conversationId, req);
+  return {
+    content: JSON.stringify({
+      status: "confirmation_required",
+      message: "사용자 확인 필요: 무엇을 바꾸는지 한 문장으로 묻고 답을 끝내세요. 사용자가 동의하면 관문이 이 요청을 그대로 실행합니다.",
+    }),
+    appKey: req.app,
+    method: req.method,
+    path: req.path,
+  };
+}
+
+/** 도구 호출 하나를 실행한다. 예상 못 한 오류도 모델용 문구로 바꾼다. */
+export async function runTool(call: ToolCall, ctx: RunContext): Promise<ToolOutcome> {
+  const args = parseArgs(call.function.arguments);
+  try {
+    if (call.function.name === "list_apps") return listApps();
+    if (call.function.name === "get_api_catalog") return await getApiCatalog(args, ctx);
+    if (call.function.name === "call_api") return await callApi(args, ctx);
+    return fail("알 수 없는 도구입니다.");
+  } catch (error) {
+    const timeout = error instanceof Error && error.name === "TimeoutError";
+    return fail(timeout ? "앱 응답 시간이 초과되었습니다." : "앱 호출 중 오류가 났습니다.");
+  }
+}

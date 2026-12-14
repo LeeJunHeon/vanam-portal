@@ -39,6 +39,14 @@ services:
       CERT_CHECK_HOSTS: ${CERT_CHECK_HOSTS:-vanam.synology.me,192.168.0.210}
       CERT_CHECK_SERVERNAME: ${CERT_CHECK_SERVERNAME:-vanam.synology.me}
       ALLOWED_EMAIL_DOMAINS: ${ALLOWED_EMAIL_DOMAINS:-}
+      # 개발자용 숨김 챗봇(/dev-chat) — 값이 없으면 "설정되어 있지 않음" 안내만 하고 다른 기능에는 영향 없음
+      CF_ACCOUNT_ID: ${CF_ACCOUNT_ID:-}
+      CF_AI_TOKEN: ${CF_AI_TOKEN:-}
+      DEV_CHAT_MODEL: ${DEV_CHAT_MODEL:-}
+      DEV_CHAT_PUBLIC_ORIGIN: ${DEV_CHAT_PUBLIC_ORIGIN:-}
+      DEV_CHAT_BLOCK: ${DEV_CHAT_BLOCK:-}
+      DEV_CHAT_URL_TRANSLATOR: ${DEV_CHAT_URL_TRANSLATOR:-}
+      DEV_CHAT_URL_ASSISTANT: ${DEV_CHAT_URL_ASSISTANT:-}
     networks:
       - internal
       - vanam-db-net
