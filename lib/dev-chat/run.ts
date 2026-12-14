@@ -1,11 +1,27 @@
 // 개발자용 챗봇 처리 반복: 모델 ↔ 도구를 최대 10번 주고받고 답을 작업에 남긴다.
 import { listDevChatApps } from "@/lib/dev-chat/apps";
-import { completeDevChatJob, failDevChatJob } from "@/lib/dev-chat/jobs";
+import { compactToolResults, trimHistory } from "@/lib/dev-chat/context-trim";
+import {
+  addDevChatStep,
+  appendDevChatDelta,
+  completeDevChatJob,
+  failDevChatJob,
+  resetDevChatPartial,
+} from "@/lib/dev-chat/jobs";
 import { writeDevChatLog } from "@/lib/dev-chat/log";
-import { callModel, modelConfig, ModelError, NOT_CONFIGURED_MESSAGE } from "@/lib/dev-chat/model";
+import {
+  callModel,
+  modelConfig,
+  ModelError,
+  normalizeModelMessages,
+  NOT_CONFIGURED_MESSAGE,
+  type ModelCallResult,
+  type ModelHooks,
+} from "@/lib/dev-chat/model";
 import { isConsent, takePending } from "@/lib/dev-chat/pending";
 import { buildSystemPrompt } from "@/lib/dev-chat/prompt";
-import { executeRequest, runTool, TOOL_DEFINITIONS } from "@/lib/dev-chat/tools";
+import { dailyQuotaExceeded, QUOTA_MESSAGE } from "@/lib/dev-chat/quota";
+import { describeToolCall, executeRequest, runTool, TOOL_DEFINITIONS } from "@/lib/dev-chat/tools";
 import type { ApiRequest, ChatMessage, RunContext, ToolCall } from "@/lib/dev-chat/types";
 
 const MAX_STEPS = 10;
@@ -15,6 +31,10 @@ const CANCEL_NOTE = "직전에 확인을 요청한 변경은 사용자가 동의
 const TIMEOUT_MESSAGE = "제한 시간(120초)을 넘겨 처리를 멈췄습니다. 요청을 나눠서 다시 말씀해 주세요.";
 const EMPTY_REPLY = "답을 만들지 못했습니다. 다시 말씀해 주세요.";
 const GENERIC_ERROR = "처리 중 오류가 났습니다. 잠시 후 다시 시도해 주세요.";
+const STEP_THINKING = "생각하는 중";
+const STEP_WRITING = "답 쓰는 중";
+const STEP_CONFIRMED = "확인한 변경 실행";
+const MODE_LABELS: Record<ModelCallResult["mode"], string> = { stream: "스트리밍", plain: "비스트리밍", retry: "재시도" };
 
 /** 작업 하나를 처리하는 동안의 누적 정보 */
 interface RunState {
@@ -52,6 +72,7 @@ async function handlePending(ctx: RunContext): Promise<{ extra: ChatMessage[]; n
     await writeDevChatLog({ ...logBase(ctx), kind: "confirm", appKey: pending.app, method: pending.method, path: pending.path, note: "취소" });
     return { extra: [], note: CANCEL_NOTE };
   }
+  addDevChatStep(ctx.jobId, STEP_CONFIRMED);
   const outcome = await executeRequest(pending, ctx);
   await writeDevChatLog({
     ...logBase(ctx),
@@ -70,11 +91,54 @@ async function handlePending(ctx: RunContext): Promise<{ extra: ChatMessage[]; n
 /** 도구 호출들을 실행하고 결과를 대화에 붙인다. */
 async function runToolCalls(calls: ToolCall[], messages: ChatMessage[], ctx: RunContext): Promise<void> {
   for (const call of calls) {
+    addDevChatStep(ctx.jobId, describeToolCall(call));
     const outcome = await runTool(call, ctx);
     const { content, ...meta } = outcome;
     await writeDevChatLog({ ...logBase(ctx), kind: "tool", tool: call.function.name, ...meta });
     messages.push({ role: "tool", tool_call_id: call.id, content });
   }
+}
+
+/** 화면으로 글 조각을 보내는 콜백(첫 조각에서 "답 쓰는 중" 단계를 남긴다). */
+function streamHooks(ctx: RunContext): ModelHooks {
+  let writing = false;
+  return {
+    onDelta: (text: string) => {
+      if (!writing) addDevChatStep(ctx.jobId, STEP_WRITING);
+      writing = true;
+      appendDevChatDelta(ctx.jobId, text);
+    },
+    onReset: () => {
+      writing = false;
+      resetDevChatPartial(ctx.jobId);
+    },
+  };
+}
+
+/** 모델 호출 기록 note: 방식·도구 호출 수·입력 글자 수·첫 글자까지 시간·재시도 사유 */
+function modelNote(r: ModelCallResult, inputChars: number): string {
+  const parts = [MODE_LABELS[r.mode], `도구 호출 ${r.toolCalls.length}개`, `입력 ${inputChars}자`];
+  if (r.firstTokenMs !== null) parts.push(`첫 글자 ${r.firstTokenMs}ms`);
+  if (r.retryReason) parts.push(`재시도 사유: ${r.retryReason}`);
+  return parts.join(", ");
+}
+
+/** 모델을 부르고 기록 표에 kind "model" 행을 남긴다. */
+async function callModelLogged(
+  config: NonNullable<ReturnType<typeof modelConfig>>,
+  messages: ChatMessage[],
+  tools: unknown[],
+  remaining: number,
+  ctx: RunContext,
+): Promise<ModelCallResult> {
+  addDevChatStep(ctx.jobId, STEP_THINKING);
+  // 오래된 도구 결과는 줄여서 보낸다(대화 배열의 원문은 그대로)
+  const sent = compactToolResults(messages);
+  const inputChars = JSON.stringify(normalizeModelMessages(sent)).length;
+  const started = Date.now();
+  const r = await callModel(config, sent, tools, remaining, streamHooks(ctx));
+  await writeDevChatLog({ ...logBase(ctx), kind: "model", durationMs: Date.now() - started, neurons: r.neurons, note: modelNote(r, inputChars) });
+  return r;
 }
 
 /** 모델 ↔ 도구 반복. 마지막 차례에는 도구 없이 정리 답을 받는다. */
@@ -86,7 +150,7 @@ async function loop(messages: ChatMessage[], ctx: RunContext, state: RunState): 
     if (remaining <= 0) return TIMEOUT_MESSAGE;
     const last = step === MAX_STEPS - 1;
     const sent: ChatMessage[] = last ? [...messages, { role: "system", content: LIMIT_NOTE }] : messages;
-    const reply = await callModel(config, sent, last ? [] : TOOL_DEFINITIONS, remaining);
+    const reply = await callModelLogged(config, sent, last ? [] : TOOL_DEFINITIONS, remaining, ctx);
     state.neurons += reply.neurons;
     if (reply.toolCalls.length === 0) return reply.content.trim() || EMPTY_REPLY;
     messages.push({ role: "assistant", content: reply.content ?? "", tool_calls: reply.toolCalls });
@@ -117,10 +181,15 @@ export async function runDevChat(ctx: RunContext): Promise<void> {
       completeDevChatJob(ctx.jobId, NOT_CONFIGURED_MESSAGE, 0);
       return;
     }
+    if (await dailyQuotaExceeded()) {
+      completeDevChatJob(ctx.jobId, QUOTA_MESSAGE, 0);
+      await writeDevChatLog({ ...logBase(ctx), kind: "message", neurons: 0, note: "하루 한도 도달" });
+      return;
+    }
     const { extra, note } = await handlePending(ctx);
     const messages: ChatMessage[] = [
       { role: "system", content: buildSystemPrompt(listDevChatApps(), note) },
-      ...ctx.messages.map((m) => ({ role: m.role, content: m.content })),
+      ...trimHistory(ctx.messages).map((m) => ({ role: m.role, content: m.content })),
       ...extra,
     ];
     const answer = await loop(messages, ctx, state);

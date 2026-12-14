@@ -39,6 +39,8 @@ export interface RunContext {
   cookieHeader: string;
   messages: ClientMessage[];
   deadline: number;
+  /** 같은 요청 안에서 받은 앱 API 목록(다시 받지 않는다) */
+  catalogCache?: Map<string, import("@/lib/dev-chat/catalog-search").CatalogEntry[]>;
 }
 
 /** 도구 실행 결과(모델에게 줄 문자열 + 기록용 정보) */

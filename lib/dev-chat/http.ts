@@ -1,7 +1,7 @@
 // 직원 쿠키로 앱의 화면용 API 를 부른다. 주소는 반드시 주소표 + 경로 검사를 거친다.
 import type { DevChatApp } from "@/lib/dev-chat/apps";
 import { buildAppUrl } from "@/lib/dev-chat/url-guard";
-import { shrinkJson } from "@/lib/dev-chat/shrink";
+import { compactJson, shrinkJson } from "@/lib/dev-chat/shrink";
 
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const MAX_REQUEST_MS = 30_000;
@@ -46,8 +46,11 @@ function errorText(data: unknown): string {
   return "";
 }
 
-/** 응답을 모델용 문자열로 바꾼다(JSON 이 아니면 내용 대신 안내만). */
-async function readResponse(res: Response, maxChars?: number): Promise<string> {
+/**
+ * 응답을 모델용 문자열로 바꾼다(JSON 이 아니면 내용 대신 안내만).
+ * compactMaxChars 가 있으면(사용법 안내) 빈 값만 지우고, 없으면 단계별로 줄인다.
+ */
+async function readResponse(res: Response, compactMaxChars?: number): Promise<string> {
   const type = res.headers.get("content-type") ?? "";
   if (!type.includes("json")) {
     await res.body?.cancel();
@@ -55,7 +58,8 @@ async function readResponse(res: Response, maxChars?: number): Promise<string> {
   }
   const data: unknown = await res.json().catch(() => null);
   if (res.status >= 400) return JSON.stringify({ status: res.status, error: errorText(data) });
-  return `{"status":${res.status},"data":${shrinkJson(data, maxChars)}}`;
+  const text = compactMaxChars ? compactJson(data, compactMaxChars) : shrinkJson(data);
+  return `{"status":${res.status},"data":${text}}`;
 }
 
 /**
@@ -66,7 +70,7 @@ export async function callAppApi(
   app: DevChatApp,
   method: string,
   path: string,
-  options: { query?: unknown; body?: unknown; cookieHeader: string; remainingMs: number; maxChars?: number },
+  options: { query?: unknown; body?: unknown; cookieHeader: string; remainingMs: number; compactMaxChars?: number },
 ): Promise<AppCallResult> {
   const url = buildAppUrl(app, path, options.query);
   if (!url) return { status: 400, content: JSON.stringify({ error: "허용되지 않는 경로입니다." }) };
@@ -78,5 +82,5 @@ export async function callAppApi(
     cache: "no-store",
     signal: AbortSignal.timeout(Math.max(1000, Math.min(options.remainingMs, MAX_REQUEST_MS))),
   });
-  return { status: res.status, content: await readResponse(res, options.maxChars) };
+  return { status: res.status, content: await readResponse(res, options.compactMaxChars) };
 }

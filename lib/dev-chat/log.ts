@@ -10,7 +10,7 @@ const MAX_PATH = 500;
 export interface DevChatLogEntry {
   userEmail: string;
   conversationId: string;
-  kind: "message" | "tool" | "confirm" | "error";
+  kind: "message" | "tool" | "confirm" | "error" | "model";
   userText?: string;
   tool?: string;
   appKey?: string;
