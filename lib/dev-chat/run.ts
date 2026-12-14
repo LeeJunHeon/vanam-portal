@@ -34,7 +34,7 @@ function confirmedMessages(req: ApiRequest, resultContent: string): ChatMessage[
     function: { name: "call_api", arguments: JSON.stringify(req) },
   };
   return [
-    { role: "assistant", content: null, tool_calls: [call] },
+    { role: "assistant", content: "", tool_calls: [call] },
     { role: "tool", tool_call_id: CONFIRMED_CALL_ID, content: resultContent },
   ];
 }
@@ -89,7 +89,7 @@ async function loop(messages: ChatMessage[], ctx: RunContext, state: RunState): 
     const reply = await callModel(config, sent, last ? [] : TOOL_DEFINITIONS, remaining);
     state.neurons += reply.neurons;
     if (reply.toolCalls.length === 0) return reply.content.trim() || EMPTY_REPLY;
-    messages.push({ role: "assistant", content: reply.content || null, tool_calls: reply.toolCalls });
+    messages.push({ role: "assistant", content: reply.content ?? "", tool_calls: reply.toolCalls });
     await runToolCalls(reply.toolCalls, messages, ctx);
   }
   return EMPTY_REPLY;
@@ -100,6 +100,11 @@ function errorMessage(error: unknown): string {
   if (error instanceof ModelError) return error.message;
   if (error instanceof Error && error.name === "TimeoutError") return TIMEOUT_MESSAGE;
   return GENERIC_ERROR;
+}
+
+/** 기록 표 note: 사용자 문구 + 모델 오류 원인(있으면). 길이는 기록 쓰기에서 300자로 자른다. */
+function errorNote(error: unknown, msg: string): string {
+  return error instanceof ModelError && error.detail ? `${msg} — ${error.detail}` : msg;
 }
 
 /** 작업 하나를 끝까지 처리한다(after() 안에서 부른다). 절대 throw 하지 않는다. */
@@ -124,6 +129,6 @@ export async function runDevChat(ctx: RunContext): Promise<void> {
   } catch (error) {
     const msg = errorMessage(error);
     failDevChatJob(ctx.jobId, msg, state.neurons);
-    await writeDevChatLog({ ...logBase(ctx), kind: "error", neurons: state.neurons, note: msg });
+    await writeDevChatLog({ ...logBase(ctx), kind: "error", neurons: state.neurons, note: errorNote(error, msg) });
   }
 }

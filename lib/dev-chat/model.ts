@@ -7,6 +7,7 @@ const DEFAULT_MODEL = "@cf/openai/gpt-oss-120b";
 const MAX_TOKENS = 1500;
 const REASONING_EFFORT = "low";
 const MAX_CALL_MS = 60_000;
+const MAX_ERROR_DETAIL = 300;
 export const NOT_CONFIGURED_MESSAGE = "개발자 챗봇 설정이 되어 있지 않습니다";
 
 /** 모델 한 번 호출 결과 */
@@ -16,8 +17,46 @@ export interface ModelReply {
   neurons: number;
 }
 
-/** 모델 호출 실패(사용자에게 보일 짧은 문구) */
-export class ModelError extends Error {}
+/** 모델 호출 실패. message 는 사용자에게 보일 짧은 문구, detail 은 기록용 원인(300자 이내). */
+export class ModelError extends Error {
+  readonly detail: string;
+
+  constructor(message: string, detail: string = "") {
+    super(message);
+    this.detail = detail;
+  }
+}
+
+/**
+ * 모델 API 로 보내기 직전에 메시지를 정리한다.
+ * content 가 null·undefined 면 "", 문자열이 아니면 JSON 문자열로 바꾼다(API 가 null 을 거절함).
+ * tool_calls·tool_call_id 는 그대로 둔다.
+ */
+export function normalizeModelMessages(messages: readonly unknown[]): ChatMessage[] {
+  return messages.map((raw) => {
+    const m = (raw ?? {}) as Partial<ChatMessage> & { content?: unknown };
+    const c = m.content;
+    const content = c === null || c === undefined ? "" : typeof c === "string" ? c : JSON.stringify(c);
+    const out: ChatMessage = { role: m.role ?? "user", content };
+    if (m.tool_calls !== undefined) out.tool_calls = m.tool_calls;
+    if (m.tool_call_id !== undefined) out.tool_call_id = m.tool_call_id;
+    return out;
+  });
+}
+
+/** 실패 응답 본문에서 원인 문구(errors[0].message, 없으면 본문 앞부분)를 300자 이내로 꺼낸다. */
+export async function readModelErrorDetail(res: Response): Promise<string> {
+  const text = await res.text().catch(() => "");
+  let detail = text;
+  try {
+    const data = JSON.parse(text) as { errors?: { message?: unknown }[] };
+    const msg = data?.errors?.[0]?.message;
+    if (typeof msg === "string" && msg) detail = msg;
+  } catch {
+    // JSON 이 아니면 본문 앞부분을 쓴다
+  }
+  return detail.replace(/\s+/g, " ").trim().slice(0, MAX_ERROR_DETAIL);
+}
 
 interface ModelConfig {
   url: string;
@@ -57,7 +96,7 @@ export async function callModel(
   remainingMs: number,
 ): Promise<ModelReply> {
   const body: Record<string, unknown> = {
-    messages,
+    messages: normalizeModelMessages(messages),
     max_tokens: MAX_TOKENS,
     reasoning_effort: REASONING_EFFORT,
   };
@@ -68,6 +107,10 @@ export async function callModel(
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(Math.max(1000, Math.min(remainingMs, MAX_CALL_MS))),
   });
-  if (!res.ok) throw new ModelError(`모델 호출 실패 (HTTP ${res.status})`);
+  if (!res.ok) {
+    const detail = await readModelErrorDetail(res);
+    console.error(`[dev-chat] 모델 오류 HTTP ${res.status}: ${detail}`);
+    throw new ModelError(`모델 호출 실패 (HTTP ${res.status})`, detail);
+  }
   return parseReply(await res.json());
 }

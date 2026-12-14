@@ -10,7 +10,8 @@ export interface ToolCall {
 /** 모델과 주고받는 대화 메시지 */
 export interface ChatMessage {
   role: "system" | "user" | "assistant" | "tool";
-  content: string | null;
+  /** 모델 API 는 null 을 거절하므로 항상 문자열(도구 호출만 있는 답은 "") */
+  content: string;
   tool_calls?: ToolCall[];
   tool_call_id?: string;
 }
