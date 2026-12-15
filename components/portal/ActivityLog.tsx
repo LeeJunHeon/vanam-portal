@@ -57,7 +57,7 @@ export default function ActivityLog() {
               d.eventType === "vent" ? "Vent 완료" : "클리닝 완료"
             }`,
             occurredAt: d.occurredAt,
-            color: d.eventType === "repair" ? "#ef4444" : "#22c55e",
+            color: d.eventType === "repair" ? "var(--ui-text-red-500)" : "var(--ui-text-green-500)",
             href: logHref(EQUIPMENT_BASE, d.page),
           });
         }
@@ -71,7 +71,7 @@ export default function ActivityLog() {
             appName: "재고 관리",
             message: `${d.tableLabel} · ${d.actionLabel} (${d.userName})`,
             occurredAt: d.occurredAt,
-            color: "#3b82f6",
+            color: "var(--ui-text-blue-500)",
             href: logHref(INVENTORY_BASE, d.page),
           });
         }
@@ -84,22 +84,22 @@ export default function ActivityLog() {
   }, []);
 
   return (
-    <div className="bg-white rounded-[12px] p-4" style={{ border: "0.5px solid #e5e7eb" }}>
-      <p style={{ fontSize: "11px", fontWeight: 500, color: "#9ca3af", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "10px" }}>
+    <div className="bg-white rounded-[12px] p-4" style={{ border: "0.5px solid var(--ui-gray-200)" }}>
+      <p style={{ fontSize: "11px", fontWeight: 500, color: "var(--ui-text-gray-400)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "10px" }}>
         활동 로그
       </p>
 
       {!loaded && (
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
           {[...Array(3)].map((_, i) => (
-            <div key={i} style={{ height: "36px", background: "#f9fafb", borderRadius: "8px" }} />
+            <div key={i} style={{ height: "36px", background: "var(--ui-gray-50)", borderRadius: "8px" }} />
           ))}
         </div>
       )}
 
       {loaded && logs.length === 0 && (
         <div style={{ textAlign: "center", padding: "24px 0" }}>
-          <p style={{ fontSize: "12px", color: "#9ca3af" }}>활동 로그가 없습니다</p>
+          <p style={{ fontSize: "12px", color: "var(--ui-text-gray-400)" }}>활동 로그가 없습니다</p>
         </div>
       )}
 
@@ -112,7 +112,7 @@ export default function ActivityLog() {
               style={{
                 display: "flex", alignItems: "flex-start", gap: "10px",
                 padding: "8px 0",
-                borderBottom: i < logs.length - 1 ? "0.5px solid #f9fafb" : "none",
+                borderBottom: i < logs.length - 1 ? "0.5px solid var(--ui-gray-50)" : "none",
                 textDecoration: "none",
                 cursor: "pointer",
               }}
@@ -122,12 +122,12 @@ export default function ActivityLog() {
                 background: log.color, marginTop: "5px", flexShrink: 0,
               }} />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <span style={{ fontSize: "12px", color: "#374151" }}>
-                  <span style={{ color: "#9ca3af", marginRight: "4px" }}>{log.appName} ·</span>
+                <span style={{ fontSize: "12px", color: "var(--ui-text-gray-700)" }}>
+                  <span style={{ color: "var(--ui-text-gray-400)", marginRight: "4px" }}>{log.appName} ·</span>
                   {log.message}
                 </span>
               </div>
-              <div style={{ fontSize: "11px", color: "#9ca3af", whiteSpace: "nowrap", flexShrink: 0 }}>
+              <div style={{ fontSize: "11px", color: "var(--ui-text-gray-400)", whiteSpace: "nowrap", flexShrink: 0 }}>
                 {timeAgo(log.occurredAt)}
               </div>
             </a>

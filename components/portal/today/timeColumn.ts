@@ -5,13 +5,13 @@ import { useSyncExternalStore } from "react";
 // '내 업무' 카드의 할 일·일정 줄이 같이 쓰는 줄 높이·칸 폭·색과 KST 현재 시각
 
 /** 줄 높이: 1024px 이상 32px, 미만 36px. 아래 0.5px 구분선(목록의 마지막 줄은 없음) */
-export const ROW_CLASS = "h-9 lg:h-8 border-b-[0.5px] border-[#f3f4f6] last:border-b-0";
+export const ROW_CLASS = "h-9 lg:h-8 border-b-[0.5px] border-[var(--ui-gray-100)] last:border-b-0";
 /** 할 일 줄 체크박스 자리(눌리는 영역, 36px × 줄 높이) */
 export const CHECK_COL_WIDTH = "36px";
 /** 일정 줄 시간 칸("종일"·"HH:MM", 12px) */
 export const TIME_COL_WIDTH = "48px";
 
-export const PAST_COLOR = "#9ca3af"; // 지난 일정: 시간 칸·제목
+export const PAST_COLOR = "var(--ui-text-gray-400)"; // 지난 일정: 시간 칸·제목
 
 /** KST 현재 날짜·시각 "YYYY-MM-DD HH:MM" (브라우저 시간대와 무관) */
 const KST_FORMAT = new Intl.DateTimeFormat("en-CA", {

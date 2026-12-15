@@ -144,7 +144,7 @@ export function TodayButton() {
       {n > 0 && (
         <span
           className="min-w-[18px] h-[18px] px-1 rounded-full text-white text-[10px] font-bold flex items-center justify-center tabular-nums"
-          style={{ backgroundColor: "#0d9488" }}
+          style={{ backgroundColor: "var(--ui-teal-600)" }}
         >
           {n > 99 ? "99+" : n}
         </span>

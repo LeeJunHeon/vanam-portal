@@ -14,5 +14,6 @@ export default function MenuIcon({
   color: string;
   className?: string;
 }) {
-  return createElement(menuIcon(name), { size, color, className, strokeWidth: 1.8, "aria-hidden": true });
+  // 색은 style 로 (var(--ui-*) 값이 SVG 속성에서도 확실히 풀리도록, 아이콘 선은 currentColor)
+  return createElement(menuIcon(name), { size, style: { color }, className, strokeWidth: 1.8, "aria-hidden": true });
 }

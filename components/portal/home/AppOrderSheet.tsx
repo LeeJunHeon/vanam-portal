@@ -97,7 +97,7 @@ export default function AppOrderSheet({ order, onStep, onReset, onClose, returnT
         className="absolute inset-x-0 bottom-0 mx-auto w-full max-w-[560px] bg-white flex flex-col shadow-2xl rounded-t-2xl"
         style={{ maxHeight: "85vh", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
       >
-        <div className="px-4 flex items-center flex-shrink-0" style={{ height: "52px", borderBottom: "0.5px solid #e5e7eb" }}>
+        <div className="px-4 flex items-center flex-shrink-0" style={{ height: "52px", borderBottom: "0.5px solid var(--ui-gray-200)" }}>
           <h2 id={titleId} className="flex-1 font-bold text-gray-900" style={{ fontSize: "15px" }}>앱 순서 편집</h2>
           <button
             type="button"
@@ -114,12 +114,12 @@ export default function AppOrderSheet({ order, onStep, onReset, onClose, returnT
             const meta = PORTAL_APPS[app];
             const Icon = meta.icon;
             return (
-              <li key={app} className="flex items-center gap-2" style={{ height: "52px", borderBottom: "0.5px solid #f3f4f6" }}>
+              <li key={app} className="flex items-center gap-2" style={{ height: "52px", borderBottom: "0.5px solid var(--ui-gray-100)" }}>
                 <div
                   className="flex items-center justify-center rounded-lg flex-shrink-0"
                   style={{ width: "32px", height: "32px", backgroundColor: meta.iconBgColor }}
                 >
-                  <Icon size={16} color={meta.iconColor} strokeWidth={1.8} />
+                  <Icon size={16} style={{ color: meta.iconColor }} strokeWidth={1.8} />
                 </div>
                 <span className="flex-1 min-w-0 truncate font-semibold text-gray-900" style={{ fontSize: "14px" }}>{meta.name}</span>
                 <StepButton app={app} dir="up" disabled={i === 0} onClick={() => step(app, -1)} />
@@ -130,12 +130,12 @@ export default function AppOrderSheet({ order, onStep, onReset, onClose, returnT
         </ol>
         <p className="sr-only" aria-live="polite">{announce}</p>
 
-        <div className="flex gap-2 px-4 py-3 flex-shrink-0" style={{ borderTop: "0.5px solid #e5e7eb" }}>
+        <div className="flex gap-2 px-4 py-3 flex-shrink-0" style={{ borderTop: "0.5px solid var(--ui-gray-200)" }}>
           <button
             type="button"
             onClick={onReset}
             className="flex items-center justify-center gap-1.5 px-3 rounded-[10px] font-medium"
-            style={{ height: "44px", fontSize: "13px", backgroundColor: "#ffffff", border: "1px solid #d1d5db", color: "#374151" }}
+            style={{ height: "44px", fontSize: "13px", backgroundColor: "var(--ui-white)", border: "1px solid var(--ui-gray-300)", color: "var(--ui-text-gray-700)" }}
           >
             <RotateCcw size={14} />
             초기화
@@ -145,7 +145,7 @@ export default function AppOrderSheet({ order, onStep, onReset, onClose, returnT
             type="button"
             onClick={onClose}
             className="flex-1 flex items-center justify-center gap-1.5 px-4 rounded-[10px] font-semibold text-white"
-            style={{ height: "44px", fontSize: "13px", backgroundColor: "#2563eb" }}
+            style={{ height: "44px", fontSize: "13px", backgroundColor: "var(--ui-blue-600)" }}
           >
             <Check size={14} />
             완료
@@ -169,7 +169,7 @@ function StepButton({ app, dir, disabled, onClick }: {
       disabled={disabled}
       aria-label={`${PORTAL_APPS[app].name} ${dir === "up" ? "위로" : "아래로"}`}
       className="flex items-center justify-center rounded-lg flex-shrink-0 transition-colors hover:bg-gray-100 disabled:opacity-30 disabled:hover:bg-transparent"
-      style={{ width: "40px", height: "40px", border: "0.5px solid #e5e7eb", color: "#374151" }}
+      style={{ width: "40px", height: "40px", border: "0.5px solid var(--ui-gray-200)", color: "var(--ui-text-gray-700)" }}
     >
       <Icon size={16} />
     </button>

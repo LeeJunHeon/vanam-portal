@@ -39,7 +39,7 @@ export default function FeaturedApp() {
   return (
     <div
       className="bg-white rounded-[14px] p-5 transition-colors"
-      style={{ border: "0.5px solid #e5e7eb" }}
+      style={{ border: "0.5px solid var(--ui-gray-200)" }}
       onMouseEnter={undefined}
     >
       {/* 카드 헤더 */}
@@ -50,10 +50,10 @@ export default function FeaturedApp() {
             style={{
               width: "40px",
               height: "40px",
-              backgroundColor: "#eff6ff",
+              backgroundColor: "var(--ui-blue-50)",
             }}
           >
-            <Package size={20} color="#3b82f6" strokeWidth={1.8} />
+            <Package size={20} style={{ color: "var(--ui-text-blue-500)" }} strokeWidth={1.8} />
           </div>
           <div className="flex items-center gap-1.5">
             <span
@@ -61,8 +61,8 @@ export default function FeaturedApp() {
               style={{
                 fontSize: "9px",
                 padding: "2px 7px",
-                backgroundColor: "#dcfce7",
-                color: "#16a34a",
+                backgroundColor: "var(--ui-green-100)",
+                color: "var(--ui-text-green-600)",
               }}
             >
               운영중
@@ -72,8 +72,8 @@ export default function FeaturedApp() {
               style={{
                 fontSize: "9px",
                 padding: "2px 7px",
-                backgroundColor: "#eff6ff",
-                color: "#3b82f6",
+                backgroundColor: "var(--ui-blue-50)",
+                color: "var(--ui-text-blue-500)",
               }}
             >
               주요
@@ -93,7 +93,7 @@ export default function FeaturedApp() {
       {/* 통계 3칸 */}
       <div
         className="grid grid-cols-3 rounded-xl overflow-hidden mb-4"
-        style={{ border: "0.5px solid #e5e7eb" }}
+        style={{ border: "0.5px solid var(--ui-gray-200)" }}
       >
         <div className="px-4 py-3 text-center">
           <div className="font-bold text-gray-900 mb-0.5" style={{ fontSize: "18px" }}>
@@ -105,7 +105,7 @@ export default function FeaturedApp() {
         </div>
         <div
           className="px-4 py-3 text-center"
-          style={{ borderLeft: "0.5px solid #e5e7eb", borderRight: "0.5px solid #e5e7eb" }}
+          style={{ borderLeft: "0.5px solid var(--ui-gray-200)", borderRight: "0.5px solid var(--ui-gray-200)" }}
         >
           <div className="font-bold text-gray-900 mb-0.5" style={{ fontSize: "18px" }}>
             {display(data?.todayIn)}
@@ -138,7 +138,7 @@ export default function FeaturedApp() {
           style={{
             fontSize: "12px",
             padding: "6px 14px",
-            backgroundColor: "#3b82f6",
+            backgroundColor: "var(--ui-blue-500)",
             color: "#ffffff",
           }}
         >

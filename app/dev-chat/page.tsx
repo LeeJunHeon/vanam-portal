@@ -21,7 +21,7 @@ export default async function DevChatPage() {
   const session = await auth();
   if (!session?.user?.email) redirect("/login");
   return (
-    <div className="min-h-screen" style={{ backgroundColor: "#f0f2f5" }}>
+    <div className="min-h-screen" style={{ backgroundColor: "var(--ui-canvas)" }}>
       <DevChat linkBases={linkBases()} />
     </div>
   );

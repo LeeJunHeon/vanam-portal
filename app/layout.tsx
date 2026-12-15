@@ -4,6 +4,8 @@ import { auth } from "@/auth";
 import PushManager from "@/components/PushManager";
 import ChatWidgetGate from "@/components/portal/ChatWidgetGate";
 import "./globals.css";
+import { THEME_INIT_SCRIPT } from "@/lib/theme";
+import { ThemeSync } from "@/components/ThemeToggle";
 
 export const metadata: Metadata = {
   title: "VanaM Platform",
@@ -33,14 +35,17 @@ export default async function RootLayout({
   const session = await auth();
 
   return (
-    <html lang="ko">
+    <html lang="ko" suppressHydrationWarning>
       <head>
+        {/* 화면 테마: 그리기 전에 쿠키(erp-theme)를 읽어 <html data-theme> 을 정한다 */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <link
           rel="stylesheet"
           href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css"
         />
       </head>
       <body>
+        <ThemeSync />
         <SessionProvider>
           {children}
           {session?.user && <ChatWidgetGate />}

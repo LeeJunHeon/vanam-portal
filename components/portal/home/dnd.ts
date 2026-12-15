@@ -13,6 +13,6 @@ export function useLauncherSensors() {
   );
 }
 
-export const EDIT_BORDER = "1.5px dashed #cbd5e1";
-export const DROP_BORDER = "1.5px dashed #2563eb";
-export const DROP_BG = "#eff6ff";
+export const EDIT_BORDER = "1.5px dashed var(--ui-slate-300)";
+export const DROP_BORDER = "1.5px dashed var(--ui-blue-600)";
+export const DROP_BG = "var(--ui-blue-50)";
