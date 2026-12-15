@@ -21,7 +21,15 @@ import {
 import { memoLines, recallApis } from "@/lib/dev-chat/conv-memo";
 import { isConsent, takePending } from "@/lib/dev-chat/pending";
 import { buildSystemPrompt } from "@/lib/dev-chat/prompt";
-import { dailyQuotaExceeded, QUOTA_MESSAGE } from "@/lib/dev-chat/quota";
+import {
+  freeQuotaMessage,
+  isFreeQuotaError,
+  isOverLimit,
+  recentUsage,
+  resumeAt,
+  usageLabel,
+  type RecentUsage,
+} from "@/lib/dev-chat/quota";
 import { describeToolCall, executeRequest, runTool, TOOL_DEFINITIONS } from "@/lib/dev-chat/tools";
 import type { ApiRequest, ChatMessage, RunContext, ToolCall } from "@/lib/dev-chat/types";
 
@@ -33,6 +41,8 @@ const CANCEL_NOTE =
 const TIMEOUT_MESSAGE = "제한 시간(120초)을 넘겨 처리를 멈췄습니다. 요청을 나눠서 다시 말씀해 주세요.";
 const EMPTY_REPLY = "답을 만들지 못했습니다. 다시 말씀해 주세요.";
 const GENERIC_ERROR = "처리 중 오류가 났습니다. 잠시 후 다시 시도해 주세요.";
+const RETRY_LATER = "잠시 후 다시 시도해 주세요.";
+const HTTP_TOO_MANY = 429;
 const STEP_THINKING = "생각하는 중";
 const STEP_WRITING = "답 쓰는 중";
 const STEP_CONFIRMED = "확인한 변경 실행";
@@ -163,6 +173,7 @@ async function loop(messages: ChatMessage[], ctx: RunContext, state: RunState): 
 
 /** 오류를 사용자용 문구로 바꾼다. */
 function errorMessage(error: unknown): string {
+  if (error instanceof ModelError && error.status === HTTP_TOO_MANY) return `${error.message} ${RETRY_LATER}`;
   if (error instanceof ModelError) return error.message;
   if (error instanceof Error && error.name === "TimeoutError") return TIMEOUT_MESSAGE;
   return GENERIC_ERROR;
@@ -179,6 +190,19 @@ function systemPrompt(ctx: RunContext, note?: string): string {
   return buildSystemPrompt(listDevChatApps(), { name: ctx.userName, email: ctx.userEmail }, { note, memo });
 }
 
+/** 무료 한도 소진으로 끝낸다: 안내 문구(다시 쓸 수 있는 시각)로 답하고 kind error 로 기록한다. */
+async function finishFreeQuota(ctx: RunContext, usage: RecentUsage | null, neurons: number, source: string): Promise<void> {
+  const at = usage ? resumeAt(usage.rows, usage.limit) : null;
+  completeDevChatJob(ctx.jobId, freeQuotaMessage(at), neurons);
+  const used = usage ? ` 최근 24시간 ${Math.round(usage.used)}/${usage.limit}` : "";
+  await writeDevChatLog({ ...logBase(ctx), kind: "error", neurons, note: `무료 한도(${source})${used}` });
+}
+
+/** 외부 AI 가 무료 한도 소진(429)으로 막은 오류인지 */
+function isFreeQuotaModelError(error: unknown): boolean {
+  return error instanceof ModelError && isFreeQuotaError(error.status, error.code, error.detail);
+}
+
 /** 작업 하나를 끝까지 처리한다(after() 안에서 부른다). 절대 throw 하지 않는다. */
 export async function runDevChat(ctx: RunContext): Promise<void> {
   const state: RunState = { neurons: 0 };
@@ -189,11 +213,8 @@ export async function runDevChat(ctx: RunContext): Promise<void> {
       completeDevChatJob(ctx.jobId, NOT_CONFIGURED_MESSAGE, 0);
       return;
     }
-    if (await dailyQuotaExceeded()) {
-      completeDevChatJob(ctx.jobId, QUOTA_MESSAGE, 0);
-      await writeDevChatLog({ ...logBase(ctx), kind: "message", neurons: 0, note: "하루 한도 도달" });
-      return;
-    }
+    const usage = await recentUsage();
+    if (usage && isOverLimit(usage.used, usage.limit)) return await finishFreeQuota(ctx, usage, 0, "관문");
     const { extra, note } = await handlePending(ctx);
     const messages: ChatMessage[] = [
       { role: "system", content: systemPrompt(ctx, note) },
@@ -201,9 +222,11 @@ export async function runDevChat(ctx: RunContext): Promise<void> {
       ...extra,
     ];
     const answer = await loop(messages, ctx, state);
-    completeDevChatJob(ctx.jobId, answer, state.neurons);
+    const label = usage && usage.limit > 0 ? usageLabel(usage.used + state.neurons, usage.limit) : undefined;
+    completeDevChatJob(ctx.jobId, answer, state.neurons, label);
     await writeDevChatLog({ ...logBase(ctx), kind: "message", neurons: state.neurons, note: "답 완료" });
   } catch (error) {
+    if (isFreeQuotaModelError(error)) return await finishFreeQuota(ctx, await recentUsage(), state.neurons, "Cloudflare 429");
     const msg = errorMessage(error);
     failDevChatJob(ctx.jobId, msg, state.neurons);
     await writeDevChatLog({ ...logBase(ctx), kind: "error", neurons: state.neurons, note: errorNote(error, msg) });

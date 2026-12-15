@@ -32,13 +32,17 @@ export interface ModelCallResult extends ModelReply {
   retryReason?: string;
 }
 
-/** 모델 호출 실패. message 는 사용자에게 보일 짧은 문구, detail 은 기록용 원인(300자 이내). */
+/** 모델 호출 실패. message 는 사용자에게 보일 짧은 문구, detail 은 기록용 원인(300자 이내), status·code 는 HTTP 상태·오류 코드. */
 export class ModelError extends Error {
   readonly detail: string;
+  readonly status?: number;
+  readonly code?: number;
 
-  constructor(message: string, detail: string = "") {
+  constructor(message: string, detail: string = "", status?: number, code?: number) {
     super(message);
     this.detail = detail;
+    this.status = status;
+    this.code = code;
   }
 }
 
@@ -59,18 +63,26 @@ export function normalizeModelMessages(messages: readonly unknown[]): ChatMessag
   });
 }
 
-/** 실패 응답 본문에서 원인 문구(errors[0].message, 없으면 본문 앞부분)를 300자 이내로 꺼낸다. */
-export async function readModelErrorDetail(res: Response): Promise<string> {
+/** 실패 응답 본문에서 원인 문구(errors[0].message, 없으면 본문 앞부분, 300자 이내)와 오류 코드(errors[0].code)를 꺼낸다. */
+export async function readModelErrorInfo(res: Response): Promise<{ detail: string; code?: number }> {
   const text = await res.text().catch(() => "");
   let detail = text;
+  let code: number | undefined;
   try {
-    const data = JSON.parse(text) as { errors?: { message?: unknown }[] };
+    const data = JSON.parse(text) as { errors?: { message?: unknown; code?: unknown }[] };
     const msg = data?.errors?.[0]?.message;
     if (typeof msg === "string" && msg) detail = msg;
+    const c = Number(data?.errors?.[0]?.code);
+    if (Number.isFinite(c)) code = c;
   } catch {
     // JSON 이 아니면 본문 앞부분을 쓴다
   }
-  return detail.replace(/\s+/g, " ").trim().slice(0, MAX_ERROR_DETAIL);
+  return { detail: detail.replace(/\s+/g, " ").trim().slice(0, MAX_ERROR_DETAIL), code };
+}
+
+/** 실패 응답 본문의 원인 문구(300자 이내). */
+export async function readModelErrorDetail(res: Response): Promise<string> {
+  return (await readModelErrorInfo(res)).detail;
 }
 
 interface ModelConfig {
@@ -129,9 +141,9 @@ function postModel(config: ModelConfig, body: string, remainingMs: number): Prom
 async function callPlain(config: ModelConfig, messages: ChatMessage[], tools: unknown[], remainingMs: number): Promise<ModelReply> {
   const res = await postModel(config, buildBody(messages, tools, false), remainingMs);
   if (!res.ok) {
-    const detail = await readModelErrorDetail(res);
-    console.error(`[dev-chat] 모델 오류 HTTP ${res.status}: ${detail}`);
-    throw new ModelError(`모델 호출 실패 (HTTP ${res.status})`, detail);
+    const { detail, code } = await readModelErrorInfo(res);
+    console.error(`[dev-chat] 모델 오류 HTTP ${res.status}${code !== undefined ? ` 코드 ${code}` : ""}: ${detail}`);
+    throw new ModelError(`모델 호출 실패 (HTTP ${res.status})`, detail, res.status, code);
   }
   return parseReply(await res.json());
 }

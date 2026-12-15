@@ -30,7 +30,9 @@ function Bubble({ msg, bases }: { msg: ChatMsg; bases: string[] }) {
       >
         {mine ? msg.content : <Markdown text={msg.content} bases={bases} />}
         {!mine && typeof msg.neurons === "number" && msg.neurons > 0 && (
-          <p className="mt-1 text-[10px] text-gray-400">사용량 {Math.round(msg.neurons)} neurons</p>
+          <p className="mt-1 text-[10px] text-gray-400">
+            사용량 {Math.round(msg.neurons)} neurons{msg.usage ? ` · ${msg.usage}` : ""}
+          </p>
         )}
       </div>
     </div>
@@ -113,9 +115,9 @@ function useDevChatSession() {
   // 페이지를 떠나면 연결을 닫는다
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  function finish(history: ChatMsg[], content: string, abort: AbortController, neurons?: number) {
+  function finish(history: ChatMsg[], content: string, abort: AbortController, neurons?: number, usage?: string) {
     if (abort.signal.aborted) return;
-    setMessages([...history, { role: "assistant", content, neurons }]);
+    setMessages([...history, { role: "assistant", content, neurons, usage }]);
     setLive(null);
     abort.abort();
   }
@@ -135,7 +137,7 @@ function useDevChatSession() {
         onStep: (step) => setLive((l) => (l ? { ...l, step } : l)),
         onDelta: (t) => setLive((l) => (l ? { ...l, text: l.text + t } : l)),
         onReplace: (t) => setLive((l) => (l ? { ...l, text: t } : l)),
-        onDone: (content, neurons) => finish(history, content, abort, neurons),
+        onDone: (content, neurons, usage) => finish(history, content, abort, neurons, usage),
         onError: (message) => finish(history, message, abort),
       }, abort.signal);
     } catch (e) {

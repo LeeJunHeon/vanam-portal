@@ -11,7 +11,7 @@ export type DevChatEvent =
   | { type: "step"; step: string }
   | { type: "delta"; text: string }
   | { type: "reset" }
-  | { type: "done"; content: string; neurons: number }
+  | { type: "done"; content: string; neurons: number; usage?: string }
   | { type: "error"; error: string };
 
 type Listener = (event: DevChatEvent) => void;
@@ -23,6 +23,8 @@ export interface DevChatJob {
   content?: string;
   error?: string;
   neurons: number;
+  /** 사용량 표시 덧붙임("최근 24시간 N / 한도"), 모르면 없음 */
+  usage?: string;
   /** 진행 단계 문구(최근 10개) */
   steps: string[];
   /** 진행 중 답 글(스트리밍 중일 때만) */
@@ -69,12 +71,12 @@ export function createDevChatJob(ownerEmail: string): string {
   return id;
 }
 
-/** 작업을 끝낸다(답 + 사용량). */
-export function completeDevChatJob(id: string, content: string, neurons: number): void {
+/** 작업을 끝낸다(답 + 사용량 + 최근 24시간 표시). */
+export function completeDevChatJob(id: string, content: string, neurons: number, usage?: string): void {
   const j = jobs.get(id);
   if (!j) return;
-  Object.assign(j, { status: "done", content, neurons, partial: "" });
-  emit(id, { type: "done", content, neurons });
+  Object.assign(j, { status: "done", content, neurons, usage, partial: "" });
+  emit(id, { type: "done", content, neurons, usage });
   scheduleListenerCleanup(id);
 }
 

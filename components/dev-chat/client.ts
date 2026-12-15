@@ -5,6 +5,8 @@ export interface ChatMsg {
   content: string;
   /** 답에 쓴 사용량(도우미 답만) */
   neurons?: number;
+  /** 사용량 옆 덧붙임("최근 24시간 N / 한도") */
+  usage?: string;
 }
 
 /** 진행 상황을 화면에 반영하는 콜백 */
@@ -13,7 +15,7 @@ export interface JobHandlers {
   onDelta: (text: string) => void;
   /** 진행 중 글 전체 바꾸기(빈 글이면 지우기) */
   onReplace: (text: string) => void;
-  onDone: (content: string, neurons?: number) => void;
+  onDone: (content: string, neurons?: number, usage?: string) => void;
   onError: (message: string) => void;
 }
 
@@ -40,11 +42,11 @@ export async function startJob(conversationId: string, messages: ChatMsg[]): Pro
 function handleFrame(frame: string, h: JobHandlers): boolean {
   const data = frame.split("\n").filter((l) => l.startsWith("data:")).map((l) => l.slice(5).trim()).join("");
   if (!data) return false;
-  const ev = JSON.parse(data) as { type: string; step?: string; text?: string; content?: string; error?: string; neurons?: number };
+  const ev = JSON.parse(data) as { type: string; step?: string; text?: string; content?: string; error?: string; neurons?: number; usage?: string };
   if (ev.type === "step") h.onStep(ev.step ?? "");
   else if (ev.type === "delta") h.onDelta(ev.text ?? "");
   else if (ev.type === "reset") h.onReplace("");
-  else if (ev.type === "done") h.onDone(ev.content ?? "", ev.neurons);
+  else if (ev.type === "done") h.onDone(ev.content ?? "", ev.neurons, ev.usage);
   else if (ev.type === "error") h.onError(ev.error ?? "처리 중 오류가 났습니다.");
   return ev.type === "done" || ev.type === "error";
 }
@@ -89,7 +91,11 @@ async function poll(jobId: string, h: JobHandlers, signal: AbortSignal): Promise
     const res = await fetch(`/api/dev-chat/result?jobId=${encodeURIComponent(jobId)}`, { cache: "no-store", signal });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) return h.onError(data.error || "결과를 가져오지 못했습니다.");
-    if (data.status === "done") return h.onDone(data.content || "", typeof data.neurons === "number" ? data.neurons : undefined);
+    if (data.status === "done") return h.onDone(
+      data.content || "",
+      typeof data.neurons === "number" ? data.neurons : undefined,
+      typeof data.usage === "string" ? data.usage : undefined,
+    );
     if (data.status === "error") return h.onError(data.error || "처리 중 오류가 났습니다.");
     const steps: string[] = Array.isArray(data.steps) ? data.steps : [];
     if (steps.length > 0) h.onStep(steps[steps.length - 1]);

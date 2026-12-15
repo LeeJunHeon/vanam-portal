@@ -22,6 +22,7 @@ export async function GET(req: Request): Promise<NextResponse> {
     content: job.content ?? null,
     error: job.error ?? null,
     neurons: job.neurons,
+    usage: job.usage ?? null,
     steps: job.steps,
     partial: job.partial,
   });

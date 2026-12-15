@@ -24,7 +24,7 @@ function sseFrame(event: DevChatEvent): string {
 function snapshotFrames(job: DevChatJob): string[] {
   const frames = job.steps.map((step) => sseFrame({ type: "step", step }));
   if (job.partial) frames.push(sseFrame({ type: "delta", text: job.partial }));
-  if (job.status === "done") frames.push(sseFrame({ type: "done", content: job.content ?? "", neurons: job.neurons }));
+  if (job.status === "done") frames.push(sseFrame({ type: "done", content: job.content ?? "", neurons: job.neurons, usage: job.usage }));
   if (job.status === "error") frames.push(sseFrame({ type: "error", error: job.error ?? "" }));
   return frames;
 }
