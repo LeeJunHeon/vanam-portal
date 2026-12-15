@@ -35,12 +35,16 @@ export interface ApiRequest {
 export interface RunContext {
   jobId: string;
   userEmail: string;
+  /** 포털 세션의 사용자 이름(없으면 빈 글) */
+  userName: string;
   conversationId: string;
   cookieHeader: string;
   messages: ClientMessage[];
   deadline: number;
   /** 같은 요청 안에서 받은 앱 API 목록(다시 받지 않는다) */
   catalogCache?: Map<string, import("@/lib/dev-chat/catalog-search").CatalogEntry[]>;
+  /** 같은 요청 안에서 실패한 (도구·앱·method·경로)별 횟수 */
+  failCounts?: Map<string, number>;
 }
 
 /** 도구 실행 결과(모델에게 줄 문자열 + 기록용 정보) */
@@ -51,4 +55,8 @@ export interface ToolOutcome {
   path?: string;
   status?: number;
   durationMs?: number;
+  /** 기록 note(예: 반복 차단) */
+  note?: string;
+  /** 관문이 거절했는지(기록에는 남기지 않는다) */
+  rejected?: boolean;
 }

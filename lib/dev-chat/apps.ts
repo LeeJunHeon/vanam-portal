@@ -57,3 +57,12 @@ export function findDevChatApp(key: unknown): DevChatApp | null {
   if (typeof key !== "string") return null;
   return listDevChatApps().find((a) => a.key === key) ?? null;
 }
+
+/** 앱 base: 내부 주소의 경로 부분(예: /translator, 포털은 ""). 주소가 잘못되면 "". */
+export function appBase(app: DevChatApp): string {
+  try {
+    return new URL(app.internalUrl).pathname.replace(/\/+$/, "");
+  } catch {
+    return "";
+  }
+}

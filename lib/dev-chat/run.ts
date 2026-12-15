@@ -93,8 +93,8 @@ async function runToolCalls(calls: ToolCall[], messages: ChatMessage[], ctx: Run
   for (const call of calls) {
     addDevChatStep(ctx.jobId, describeToolCall(call));
     const outcome = await runTool(call, ctx);
-    const { content, ...meta } = outcome;
-    await writeDevChatLog({ ...logBase(ctx), kind: "tool", tool: call.function.name, ...meta });
+    const { content, appKey, method, path, status, durationMs, note } = outcome;
+    await writeDevChatLog({ ...logBase(ctx), kind: "tool", tool: call.function.name, appKey, method, path, status, durationMs, note });
     messages.push({ role: "tool", tool_call_id: call.id, content });
   }
 }
@@ -188,7 +188,7 @@ export async function runDevChat(ctx: RunContext): Promise<void> {
     }
     const { extra, note } = await handlePending(ctx);
     const messages: ChatMessage[] = [
-      { role: "system", content: buildSystemPrompt(listDevChatApps(), note) },
+      { role: "system", content: buildSystemPrompt(listDevChatApps(), { name: ctx.userName, email: ctx.userEmail }, note) },
       ...trimHistory(ctx.messages).map((m) => ({ role: m.role, content: m.content })),
       ...extra,
     ];

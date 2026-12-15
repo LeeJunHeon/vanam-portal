@@ -31,6 +31,7 @@ export async function POST(req: Request): Promise<NextResponse> {
   const ctx = {
     jobId,
     userEmail,
+    userName: session?.user?.name?.trim() ?? "",
     conversationId: input.conversationId,
     cookieHeader,
     messages: input.messages,
