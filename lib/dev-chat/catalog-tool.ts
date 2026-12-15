@@ -16,6 +16,9 @@ export const CATALOG_PATH = "/api/api-catalog";
 const CATALOG_MAX_CHARS = 24_000;
 // 목록 원본은 관문 안에서만 쓰고 다듬어 넘기므로 자르지 않는다
 const CATALOG_RAW_MAX_CHARS = 2_000_000;
+// 사용법은 코드에서 만든 정보라 직원마다 같다 → 서버 메모리에 앱별로 잠깐 보관해 다른 요청에서도 쓴다
+const SHARED_CATALOG_TTL_MS = 10 * 60 * 1000;
+const sharedCatalogs = new Map<string, { entries: CatalogEntry[]; expiresAt: number }>();
 const UNKNOWN_APP = "알 수 없는 앱입니다. 지시문의 앱 목록에서 key 를 확인하세요.";
 const PATH_HINT_HEAD = "경로는 목록에 나온 그대로(앱 기준 /api/...) 쓰세요.";
 
@@ -24,13 +27,39 @@ export function toAppPath(app: DevChatApp, path: string): string {
   return stripBase(path, appBase(app));
 }
 
-/** 앱 목록 원본을 받는다(같은 요청 안에서는 메모리에 둔 것을 다시 쓴다). */
+/** 이번 요청 보관함에 넣는다. */
+function keepInRequest(ctx: RunContext, appKey: string, entries: CatalogEntry[]): void {
+  if (!ctx.catalogCache) ctx.catalogCache = new Map();
+  ctx.catalogCache.set(appKey, entries);
+}
+
+/** 서버 보관본(10분 안)이 있으면 돌려준다. */
+function sharedCatalog(appKey: string, now: number = Date.now()): CatalogEntry[] | null {
+  const hit = sharedCatalogs.get(appKey);
+  if (!hit) return null;
+  if (hit.expiresAt > now) return hit.entries;
+  sharedCatalogs.delete(appKey);
+  return null;
+}
+
+/** 점검용: 서버 보관본을 비운다. */
+export function clearSharedCatalogs(): void {
+  sharedCatalogs.clear();
+}
+
+/**
+ * 앱 목록 원본을 받는다: 이번 요청 보관함 → 서버 보관본(10분) → 앱에 요청(이 요청 직원의 쿠키).
+ * 앱에서 받은 것은 두 보관함에 넣는다.
+ */
 export async function loadCatalogEntries(
   app: DevChatApp,
   ctx: RunContext,
 ): Promise<{ entries?: CatalogEntry[]; error?: string; status?: number }> {
-  const cached = ctx.catalogCache?.get(app.key);
-  if (cached) return { entries: cached, status: 200 };
+  const cached = ctx.catalogCache?.get(app.key) ?? sharedCatalog(app.key);
+  if (cached) {
+    keepInRequest(ctx, app.key, cached);
+    return { entries: cached, status: 200 };
+  }
   const r = await callAppApi(app, "GET", CATALOG_PATH, {
     cookieHeader: ctx.cookieHeader,
     remainingMs: ctx.deadline - Date.now(),
@@ -39,8 +68,8 @@ export async function loadCatalogEntries(
   if (r.status !== 200) return { error: r.content, status: r.status };
   const parsed = JSON.parse(r.content) as { data?: unknown };
   const entries = toCatalogEntries(parsed.data, appBase(app));
-  if (!ctx.catalogCache) ctx.catalogCache = new Map();
-  ctx.catalogCache.set(app.key, entries);
+  keepInRequest(ctx, app.key, entries);
+  if (entries.length > 0) sharedCatalogs.set(app.key, { entries, expiresAt: Date.now() + SHARED_CATALOG_TTL_MS });
   return { entries, status: r.status };
 }
 
@@ -73,8 +102,6 @@ async function catalogList(app: DevChatApp, args: Record<string, unknown>, ctx: 
   const meta = { appKey: app.key, method: "GET", path: CATALOG_PATH, status: loaded.status ?? 200, durationMs: Date.now() - started };
   if (!loaded.entries) return { content: loaded.error ?? "{}", ...meta };
   const keyword = typeof args.keyword === "string" ? args.keyword : undefined;
-  if (!ctx.listedApps) ctx.listedApps = new Set();
-  ctx.listedApps.add(app.key);
   return { content: catalogListView(app.key, loaded.entries, keyword), ...meta };
 }
 

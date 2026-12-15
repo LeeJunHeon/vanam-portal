@@ -45,8 +45,6 @@ export interface RunContext {
   deadline: number;
   /** 같은 요청 안에서 받은 앱 API 목록(다시 받지 않는다) */
   catalogCache?: Map<string, import("@/lib/dev-chat/catalog-search").CatalogEntry[]>;
-  /** 이번 요청에서 모델이 목록(get_api_catalog path 없이)을 받은 앱 */
-  listedApps?: Set<string>;
   /** 같은 요청 안에서 실패한 (도구·앱·method·경로)별 횟수 */
   failCounts?: Map<string, number>;
 }

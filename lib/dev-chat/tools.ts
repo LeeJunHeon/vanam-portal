@@ -1,8 +1,10 @@
 // 개발자용 챗봇 도구 2개: get_api_catalog, call_api (앱 목록은 지시문에 있다)
 import { findDevChatApp } from "@/lib/dev-chat/apps";
 import { blockedReason } from "@/lib/dev-chat/blocklist";
-import { notListedError } from "@/lib/dev-chat/catalog-match";
-import { getApiCatalog, pathHint, toAppPath, withHint } from "@/lib/dev-chat/catalog-tool";
+import { findCatalogEntry, notListedError } from "@/lib/dev-chat/catalog-match";
+import type { CatalogEntry } from "@/lib/dev-chat/catalog-search";
+import { getApiCatalog, loadCatalogEntries, pathHint, toAppPath, withHint } from "@/lib/dev-chat/catalog-tool";
+import { rememberApi } from "@/lib/dev-chat/conv-memo";
 import { callAppApi } from "@/lib/dev-chat/http";
 import { savePending } from "@/lib/dev-chat/pending";
 import { parseRefine } from "@/lib/dev-chat/refine";
@@ -51,7 +53,7 @@ export const TOOL_DEFINITIONS = [
           path: { type: "string", description: "목록에 나온 그대로의 /api/ 경로(동적 부분은 실제 값으로 채움)" },
           query: { type: "object", description: "쿼리 값" },
           body: { type: "object", description: "JSON 본문" },
-          fields: { type: "array", items: { type: "string" }, description: "남길 필드(예: order.jobName)" },
+          fields: { type: "array", items: { type: "string" }, description: "남길 필드(이름을 알 때만, 예: order.jobName)" },
           where: {
             type: "array",
             description: "[{field,op,value}] op: eq|ne|contains|gte|lte|in, 날짜 YYYY-MM-DD 는 KST 로 비교",
@@ -125,10 +127,27 @@ async function rejectCall(error: string, args: Record<string, unknown>, ctx: Run
   return { content: withHint(JSON.stringify({ error }), await pathHint(app, path, ctx)), ...extra };
 }
 
-/** 이번 요청에서 모델이 그 앱 목록을 받았는데 목록에 없는 (method, path)면 거절 문구, 아니면 null. */
-function listedError(req: ApiRequest, ctx: RunContext): string | null {
-  const entries = ctx.listedApps?.has(req.app) ? ctx.catalogCache?.get(req.app) : undefined;
-  return entries && entries.length > 0 ? notListedError(entries, req.method, req.path) : null;
+/** 그 앱 사용법(모델 입력에는 넣지 않음). 이번 요청·서버 보관본이 없으면 이 직원의 쿠키로 받는다. 못 받으면 null. */
+async function gateCatalog(appKey: string, ctx: RunContext): Promise<CatalogEntry[] | null> {
+  const app = findDevChatApp(appKey);
+  if (!app) return null;
+  try {
+    const { entries } = await loadCatalogEntries(app, ctx);
+    return entries && entries.length > 0 ? entries : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 성공한 GET 을 이번 대화 기억에 남긴다(사용법 경로·요약·쓴 fields). */
+function rememberGet(req: ApiRequest, entries: CatalogEntry[] | null, ctx: RunContext): void {
+  const entry = entries ? findCatalogEntry(entries, req.method, req.path) : null;
+  rememberApi(ctx.userEmail, ctx.conversationId, {
+    app: req.app,
+    path: entry?.path ?? req.path,
+    summary: entry?.summary ?? "",
+    fields: req.refine?.fields,
+  });
 }
 
 /** 확인 필요 결과에 넣는 요청 요약(method·앱 기준 path·query·body, 300자 이내) */
@@ -144,10 +163,13 @@ export function requestSummary(req: ApiRequest): string {
 async function callApi(args: Record<string, unknown>, ctx: RunContext): Promise<ToolOutcome> {
   const req = validateCall(args);
   if (typeof req === "string") return rejectCall(req, args, ctx);
-  const notListed = listedError(req, ctx);
+  const entries = await gateCatalog(req.app, ctx);
+  const notListed = entries ? notListedError(entries, req.method, req.path) : null;
   if (notListed) return fail(notListed, { appKey: req.app, method: req.method, path: req.path, rejected: true });
   if (!CONFIRM_METHODS.has(req.method)) {
     const outcome = await executeRequest(req, ctx);
+    const ok = outcome.status !== undefined && outcome.status >= 200 && outcome.status < 300;
+    if (ok && req.method === "GET") rememberGet(req, entries, ctx);
     const app = findDevChatApp(req.app);
     if (outcome.status !== 404 || !app) return outcome;
     return { ...outcome, content: withHint(outcome.content, await pathHint(app, req.path, ctx)) };

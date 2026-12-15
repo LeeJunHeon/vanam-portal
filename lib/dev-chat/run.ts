@@ -18,6 +18,7 @@ import {
   type ModelCallResult,
   type ModelHooks,
 } from "@/lib/dev-chat/model";
+import { memoLines, recallApis } from "@/lib/dev-chat/conv-memo";
 import { isConsent, takePending } from "@/lib/dev-chat/pending";
 import { buildSystemPrompt } from "@/lib/dev-chat/prompt";
 import { dailyQuotaExceeded, QUOTA_MESSAGE } from "@/lib/dev-chat/quota";
@@ -172,6 +173,12 @@ function errorNote(error: unknown, msg: string): string {
   return error instanceof ModelError && error.detail ? `${msg} — ${error.detail}` : msg;
 }
 
+/** 지시문: 앱 목록·날짜·지금 사용자·이번 대화에서 쓴 API·[참고] 안내 */
+function systemPrompt(ctx: RunContext, note?: string): string {
+  const memo = memoLines(recallApis(ctx.userEmail, ctx.conversationId));
+  return buildSystemPrompt(listDevChatApps(), { name: ctx.userName, email: ctx.userEmail }, { note, memo });
+}
+
 /** 작업 하나를 끝까지 처리한다(after() 안에서 부른다). 절대 throw 하지 않는다. */
 export async function runDevChat(ctx: RunContext): Promise<void> {
   const state: RunState = { neurons: 0 };
@@ -189,7 +196,7 @@ export async function runDevChat(ctx: RunContext): Promise<void> {
     }
     const { extra, note } = await handlePending(ctx);
     const messages: ChatMessage[] = [
-      { role: "system", content: buildSystemPrompt(listDevChatApps(), { name: ctx.userName, email: ctx.userEmail }, note) },
+      { role: "system", content: systemPrompt(ctx, note) },
       ...trimHistory(ctx.messages).map((m) => ({ role: m.role, content: m.content })),
       ...extra,
     ];

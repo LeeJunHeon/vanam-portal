@@ -1,6 +1,6 @@
 // call_api 응답 다듬기(관문에서 받은 뒤에만, 앱 요청은 그대로).
 // 순서: where → sort → limit → fields. 결과는 { totalCount, matchedCount, shownCount, items } 로 감싼다.
-// 잘못된 인자는 실패로 보지 않고 "다듬기 안내"로 알려 준다.
+// 잘못된 인자는 실패로 보지 않고 "다듬기 안내"로 알려 준다. 없는 필드는 건너뛰고(fields 가 하나도 없으면 데이터 유지) "있는 필드"를 알려 준다.
 
 const OPS = new Set(["eq", "ne", "contains", "gte", "lte", "in"]);
 const MAX_LIMIT = 50;
@@ -10,6 +10,10 @@ const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 const GUIDE_KEY = "다듬기 안내";
 // 없는 필드인지 볼 때 살펴볼 항목 수
 const FIELD_SAMPLE = 50;
+// "있는 필드" 안내: 앞쪽 항목 몇 개의 키(한 단계 안쪽까지), 최대 개수
+const KNOWN_SAMPLE = 5;
+const MAX_KNOWN_FIELDS = 40;
+const MISSING_NOTE = "필드 없음";
 
 /** 조건 하나 */
 export interface RefineWhere {
@@ -93,26 +97,51 @@ function matches(row: Row, w: RefineWhere): boolean {
 }
 
 /** 표본 항목 어디에도 없는 필드인지 */
-function missingField(rows: Row[], field: string): boolean {
+function missingField(rows: unknown[], field: string): boolean {
   return rows.length > 0 && !rows.slice(0, FIELD_SAMPLE).some((r) => getPath(r, field) !== undefined);
 }
 
-/** where: 맞는 조건만 적용하고 잘못된 조건은 안내에 적는다. */
-function applyWhere(rows: Row[], where: RefineWhere[], guide: string[]): { rows: Row[]; used: number } {
+/** 있는 필드: 앞쪽 항목의 최상위 키 + 한 단계 안쪽 객체 키(점 표기), 최대 40개. */
+export function knownFields(rows: unknown[]): string[] {
+  const out = new Set<string>();
+  for (const r of rows.slice(0, KNOWN_SAMPLE)) {
+    if (!r || typeof r !== "object" || Array.isArray(r)) continue;
+    for (const [k, v] of Object.entries(r as Row)) {
+      out.add(k);
+      if (v && typeof v === "object" && !Array.isArray(v)) for (const sub of Object.keys(v as Row)) out.add(`${k}.${sub}`);
+    }
+  }
+  return [...out].slice(0, MAX_KNOWN_FIELDS);
+}
+
+/** 다듬는 동안의 안내와 없는 필드 기록 */
+interface Guide {
+  lines: string[];
+  missing: boolean;
+}
+
+/** where: 맞는 조건만 적용하고, 잘못된 조건·없는 필드는 건너뛰며 안내에 적는다. */
+function applyWhere(rows: Row[], where: RefineWhere[], g: Guide): { rows: Row[]; used: number } {
   const valid: RefineWhere[] = [];
+  const missing: string[] = [];
   for (const w of where) {
-    if (typeof w.field !== "string" || !OPS.has(w.op)) guide.push(`잘못된 조건: ${JSON.stringify(w).slice(0, 80)}`);
-    else if (missingField(rows, w.field)) guide.push(`없는 필드(조건): ${w.field}`);
+    if (typeof w.field !== "string" || !OPS.has(w.op)) g.lines.push(`잘못된 조건: ${JSON.stringify(w).slice(0, 80)}`);
+    else if (missingField(rows, w.field)) missing.push(w.field);
     else valid.push(w);
+  }
+  if (missing.length > 0) {
+    g.missing = true;
+    g.lines.push(`없는 필드(조건, 건너뜀): ${missing.join(", ")}`);
   }
   return { rows: rows.filter((r) => valid.every((w) => matches(r, w))), used: valid.length };
 }
 
-/** sort: 빈 값은 뒤로. */
-function applySort(rows: Row[], sort: RefineOptions["sort"], guide: string[]): Row[] {
+/** sort: 빈 값은 뒤로. 필드가 없으면 건너뛴다. */
+function applySort(rows: Row[], sort: RefineOptions["sort"], g: Guide): Row[] {
   if (!sort || typeof sort.field !== "string") return rows;
   if (missingField(rows, sort.field)) {
-    guide.push(`없는 필드(정렬): ${sort.field}`);
+    g.missing = true;
+    g.lines.push(`없는 필드(정렬, 건너뜀): ${sort.field}`);
     return rows;
   }
   const dir = sort.order === "desc" ? -1 : 1;
@@ -135,19 +164,41 @@ function pickFields(row: unknown, fields: string[]): Row {
   return out;
 }
 
-/** 다듬을 배열 위치: listPath, 응답이 배열이면 그 자체, 객체면 최상위 배열 필드 중 가장 긴 것. */
-function locateList(data: unknown, listPath: string | undefined, guide: string[]): { rows: Row[]; key: string | null } | null {
+/** 적용할 fields: 있는 것만. 하나도 없으면 빈 배열(= 적용하지 않고 데이터 유지). */
+function usableFields(rows: unknown[], fields: string[], g: Guide): string[] {
+  if (fields.length === 0) return [];
+  const missing = fields.filter((f) => missingField(rows, f));
+  if (missing.length === 0) return fields;
+  g.missing = true;
+  const kept = fields.filter((f) => !missing.includes(f));
+  g.lines.push(kept.length > 0 ? `없는 필드: ${missing.join(", ")}` : `없는 필드: ${missing.join(", ")} → fields 를 적용하지 않음(모든 필드 유지)`);
+  return kept;
+}
+
+/** 객체 안의 배열 필드 중 가장 긴 것(열쇠 앞에 prefix 를 붙인다). */
+function longestArray(obj: Row, prefix: string): { rows: Row[]; key: string } | null {
+  const arrays = Object.entries(obj).filter(([, v]) => Array.isArray(v)) as [string, Row[]][];
+  if (arrays.length === 0) return null;
+  const [key, rows] = arrays.reduce((a, b) => (b[1].length > a[1].length ? b : a));
+  return { rows, key: prefix + key };
+}
+
+/** 다듬을 배열 위치: listPath → 응답 배열 → 최상위 배열 중 가장 긴 것 → 한 단계 안쪽 객체의 배열(예: data.items). */
+function locateList(data: unknown, listPath: string | undefined, g: Guide): { rows: Row[]; key: string | null } | null {
   if (listPath) {
     const v = getPath(data, listPath);
     if (Array.isArray(v)) return { rows: v as Row[], key: listPath };
-    guide.push(`listPath 에 배열이 없음: ${listPath}`);
+    g.lines.push(`listPath 에 배열이 없음: ${listPath}`);
   }
   if (Array.isArray(data)) return { rows: data as Row[], key: null };
   if (!data || typeof data !== "object") return null;
-  const arrays = Object.entries(data as Row).filter(([, v]) => Array.isArray(v)) as [string, Row[]][];
-  if (arrays.length === 0) return null;
-  const [key, rows] = arrays.reduce((a, b) => (b[1].length > a[1].length ? b : a));
-  return { rows, key };
+  const top = longestArray(data as Row, "");
+  if (top) return top;
+  const inner = Object.entries(data as Row)
+    .filter(([, v]) => v && typeof v === "object" && !Array.isArray(v))
+    .map(([k, v]) => longestArray(v as Row, `${k}.`))
+    .filter((x): x is { rows: Row[]; key: string } => x !== null);
+  return inner.length > 0 ? inner.reduce((a, b) => (b.rows.length > a.rows.length ? b : a)) : null;
 }
 
 /** 배열 자리에 감싼 결과를 넣는다(최상위 열쇠면 다른 최상위 값은 그대로, 안쪽 경로면 그 자리에). */
@@ -169,30 +220,39 @@ function placeWrapped(data: unknown, key: string | null, wrapped: Row): unknown 
   return copy;
 }
 
-/** 응답을 다듬는다. 다듬기 인자가 없으면 그대로. */
+/** 안내 마무리: 없는 필드가 있었으면 "있는 필드" 한 줄을 더한다. */
+function finishGuide(g: Guide, rows: unknown[]): string[] {
+  return g.missing ? [...g.lines, `있는 필드: ${knownFields(rows).join(", ")}`] : g.lines;
+}
+
+/** 목록이 없는 응답: fields 를 객체 자체의 키에 같은 규칙으로 적용한다. */
+function refineObject(data: unknown, fields: string[], g: Guide): RefineResult {
+  g.lines.push("목록 없음(배열을 찾지 못함)");
+  const obj = data && typeof data === "object" ? (data as Row) : { value: data };
+  const use = usableFields([obj], fields, g);
+  const picked = use.length > 0 ? pickFields(obj, use) : obj;
+  const note = `다듬기: 필드 ${fields.length}, 조건 0, 목록 없음${g.missing ? `, ${MISSING_NOTE}` : ""}`;
+  return { data: { ...picked, [GUIDE_KEY]: finishGuide(g, [obj]) }, note };
+}
+
+/** 응답을 다듬는다. 다듬기 인자가 없으면 null. */
 export function refineData(data: unknown, opts: RefineOptions | undefined): RefineResult | null {
   if (!opts) return null;
-  const guide: string[] = [];
+  const g: Guide = { lines: [], missing: false };
   const fields = opts.fields ?? [];
-  const found = locateList(data, opts.listPath, guide);
-  if (!found) {
-    guide.push("목록 배열을 찾지 못해 필드만 골랐습니다.");
-    const picked = fields.length > 0 && data && typeof data === "object" ? pickFields(data, fields) : data;
-    return { data: { ...(picked as Row), [GUIDE_KEY]: guide }, note: `다듬기: 필드 ${fields.length}, 조건 0, 목록 없음` };
-  }
+  const found = locateList(data, opts.listPath, g);
+  if (!found) return refineObject(data, fields, g);
   const total = found.rows.length;
-  const where = applyWhere(found.rows, opts.where ?? [], guide);
-  const sorted = applySort(where.rows, opts.sort, guide);
+  const where = applyWhere(found.rows, opts.where ?? [], g);
+  const sorted = applySort(where.rows, opts.sort, g);
   const limit = Number.isInteger(opts.limit) && opts.limit! >= 1 && opts.limit! <= MAX_LIMIT ? opts.limit! : undefined;
-  if (opts.limit !== undefined && limit === undefined) guide.push(`limit 은 1~${MAX_LIMIT} 정수만(무시함)`);
+  if (opts.limit !== undefined && limit === undefined) g.lines.push(`limit 은 1~${MAX_LIMIT} 정수만(무시함)`);
   const limited = limit ? sorted.slice(0, limit) : sorted;
-  const missing = fields.filter((f) => missingField(found.rows, f));
-  if (missing.length > 0) guide.push(`없는 필드: ${missing.join(", ")}`);
-  const items = fields.length > 0 && missing.length < fields.length ? limited.map((r) => pickFields(r, fields)) : limited;
+  const use = usableFields(found.rows, fields, g);
+  const items = use.length > 0 ? limited.map((r) => pickFields(r, use)) : limited;
   const wrapped: Row = { totalCount: total, matchedCount: where.rows.length, shownCount: items.length, items };
+  const guide = finishGuide(g, found.rows);
   if (guide.length > 0) wrapped[GUIDE_KEY] = guide;
-  return {
-    data: placeWrapped(data, found.key, wrapped),
-    note: `다듬기: 필드 ${fields.length}, 조건 ${where.used}, 전체 ${total} → ${items.length}`,
-  };
+  const note = `다듬기: 필드 ${fields.length}, 조건 ${where.used}, 전체 ${total} → ${items.length}${g.missing ? `, ${MISSING_NOTE}` : ""}`;
+  return { data: placeWrapped(data, found.key, wrapped), note };
 }
