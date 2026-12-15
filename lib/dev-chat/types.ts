@@ -29,6 +29,8 @@ export interface ApiRequest {
   path: string;
   query?: Record<string, unknown>;
   body?: unknown;
+  /** 받은 뒤 응답 다듬기(앱으로 가는 요청에는 쓰지 않는다) */
+  refine?: import("@/lib/dev-chat/refine").RefineOptions;
 }
 
 /** 작업 하나를 처리하는 데 필요한 정보(쿠키는 메모리에서만 다룬다) */
@@ -43,6 +45,8 @@ export interface RunContext {
   deadline: number;
   /** 같은 요청 안에서 받은 앱 API 목록(다시 받지 않는다) */
   catalogCache?: Map<string, import("@/lib/dev-chat/catalog-search").CatalogEntry[]>;
+  /** 이번 요청에서 모델이 목록(get_api_catalog path 없이)을 받은 앱 */
+  listedApps?: Set<string>;
   /** 같은 요청 안에서 실패한 (도구·앱·method·경로)별 횟수 */
   failCounts?: Map<string, number>;
 }

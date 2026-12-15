@@ -73,6 +73,8 @@ async function catalogList(app: DevChatApp, args: Record<string, unknown>, ctx: 
   const meta = { appKey: app.key, method: "GET", path: CATALOG_PATH, status: loaded.status ?? 200, durationMs: Date.now() - started };
   if (!loaded.entries) return { content: loaded.error ?? "{}", ...meta };
   const keyword = typeof args.keyword === "string" ? args.keyword : undefined;
+  if (!ctx.listedApps) ctx.listedApps = new Set();
+  ctx.listedApps.add(app.key);
   return { content: catalogListView(app.key, loaded.entries, keyword), ...meta };
 }
 

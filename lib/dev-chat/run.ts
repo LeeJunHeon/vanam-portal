@@ -27,7 +27,8 @@ import type { ApiRequest, ChatMessage, RunContext, ToolCall } from "@/lib/dev-ch
 const MAX_STEPS = 10;
 const CONFIRMED_CALL_ID = "confirmed-request";
 const LIMIT_NOTE = "도구 사용 한도에 도달했다. 더 이상 도구를 부르지 말고 지금까지 한 일과 결과를 짧게 정리해 답하라.";
-const CANCEL_NOTE = "직전에 확인을 요청한 변경은 사용자가 동의하지 않아 취소되었다. 필요하면 다시 요청하라고 안내하라.";
+const CANCEL_NOTE =
+  "직전에 확인을 요청한 변경은 사용자가 동의하지 않아 취소되었다. 사용자의 새 말에 먼저 답하라. 질문이면 조회로 답하고, 같은 변경을 바로 다시 부르지 않는다.";
 const TIMEOUT_MESSAGE = "제한 시간(120초)을 넘겨 처리를 멈췄습니다. 요청을 나눠서 다시 말씀해 주세요.";
 const EMPTY_REPLY = "답을 만들지 못했습니다. 다시 말씀해 주세요.";
 const GENERIC_ERROR = "처리 중 오류가 났습니다. 잠시 후 다시 시도해 주세요.";

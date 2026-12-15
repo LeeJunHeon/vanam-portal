@@ -1,9 +1,11 @@
 // 개발자용 챗봇 도구 2개: get_api_catalog, call_api (앱 목록은 지시문에 있다)
 import { findDevChatApp } from "@/lib/dev-chat/apps";
 import { blockedReason } from "@/lib/dev-chat/blocklist";
+import { notListedError } from "@/lib/dev-chat/catalog-match";
 import { getApiCatalog, pathHint, toAppPath, withHint } from "@/lib/dev-chat/catalog-tool";
 import { callAppApi } from "@/lib/dev-chat/http";
 import { savePending } from "@/lib/dev-chat/pending";
+import { parseRefine } from "@/lib/dev-chat/refine";
 import { checkApiPath } from "@/lib/dev-chat/url-guard";
 import type { ApiRequest, RunContext, ToolCall, ToolOutcome } from "@/lib/dev-chat/types";
 
@@ -13,6 +15,8 @@ const REPEAT_BLOCK_MESSAGE = "같은 요청이 두 번 실패했습니다. 목�
 const REPEAT_BLOCK_NOTE = "반복 차단";
 const ALLOWED_METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
 const CONFIRM_METHODS = new Set(["PUT", "PATCH", "DELETE"]);
+// 확인 필요 결과에 넣는 요청 요약 최대 글자 수
+const REQUEST_SUMMARY_CHARS = 300;
 
 /** 모델에게 알려 줄 도구 정의(OpenAI 호환 형식) */
 export const TOOL_DEFINITIONS = [
@@ -37,7 +41,8 @@ export const TOOL_DEFINITIONS = [
     type: "function",
     function: {
       name: "call_api",
-      description: "로그인한 직원 권한으로 앱의 화면용 API 를 부른다. PUT/PATCH/DELETE 는 사용자 확인 후 실행된다.",
+      description:
+        "직원 권한으로 앱 화면용 API 를 부른다. PUT/PATCH/DELETE 는 사용자 확인 후 실행. fields·where·sort·limit 은 받은 뒤 관문이 다듬는다.",
       parameters: {
         type: "object",
         properties: {
@@ -46,6 +51,15 @@ export const TOOL_DEFINITIONS = [
           path: { type: "string", description: "목록에 나온 그대로의 /api/ 경로(동적 부분은 실제 값으로 채움)" },
           query: { type: "object", description: "쿼리 값" },
           body: { type: "object", description: "JSON 본문" },
+          fields: { type: "array", items: { type: "string" }, description: "남길 필드(예: order.jobName)" },
+          where: {
+            type: "array",
+            description: "[{field,op,value}] op: eq|ne|contains|gte|lte|in, 날짜 YYYY-MM-DD 는 KST 로 비교",
+            items: { type: "object" },
+          },
+          sort: { type: "object", description: "{field, order: asc|desc}" },
+          limit: { type: "integer", description: "1~50" },
+          listPath: { type: "string", description: "목록 배열 위치(보통 생략)" },
         },
         required: ["app", "method", "path"],
       },
@@ -80,7 +94,9 @@ export function validateCall(args: Record<string, unknown>): ApiRequest | string
   if (!pathCheck.ok) return pathCheck.error;
   const reason = blockedReason(app.key, path as string);
   if (reason) return `차단된 경로입니다(${reason}).`;
-  return { app: app.key, method, path: path as string, query: args.query as Record<string, unknown>, body: args.body };
+  const req: ApiRequest = { app: app.key, method, path: path as string, query: args.query as Record<string, unknown>, body: args.body };
+  const refine = parseRefine(args);
+  return refine ? { ...req, refine } : req;
 }
 
 /** 검사를 마친 요청을 실제로 실행한다(보류 실행에도 쓴다). */
@@ -93,8 +109,9 @@ export async function executeRequest(req: ApiRequest, ctx: RunContext): Promise<
     body: req.body,
     cookieHeader: ctx.cookieHeader,
     remainingMs: ctx.deadline - started,
+    refine: req.refine,
   });
-  const meta = { appKey: app.key, method: req.method, path: req.path, status: r.status };
+  const meta = { appKey: app.key, method: req.method, path: req.path, status: r.status, note: r.note };
   return { content: r.content, ...meta, durationMs: Date.now() - started };
 }
 
@@ -108,10 +125,27 @@ async function rejectCall(error: string, args: Record<string, unknown>, ctx: Run
   return { content: withHint(JSON.stringify({ error }), await pathHint(app, path, ctx)), ...extra };
 }
 
+/** 이번 요청에서 모델이 그 앱 목록을 받았는데 목록에 없는 (method, path)면 거절 문구, 아니면 null. */
+function listedError(req: ApiRequest, ctx: RunContext): string | null {
+  const entries = ctx.listedApps?.has(req.app) ? ctx.catalogCache?.get(req.app) : undefined;
+  return entries && entries.length > 0 ? notListedError(entries, req.method, req.path) : null;
+}
+
+/** 확인 필요 결과에 넣는 요청 요약(method·앱 기준 path·query·body, 300자 이내) */
+export function requestSummary(req: ApiRequest): string {
+  const parts = [`${req.method} ${req.path}`];
+  if (req.query && Object.keys(req.query).length > 0) parts.push(`query=${JSON.stringify(req.query)}`);
+  if (req.body !== undefined) parts.push(`body=${JSON.stringify(req.body)}`);
+  const text = parts.join(" ");
+  return text.length > REQUEST_SUMMARY_CHARS ? `${text.slice(0, REQUEST_SUMMARY_CHARS - 1)}…` : text;
+}
+
 /** call_api: GET·POST 는 바로 실행, PUT/PATCH/DELETE 는 보류로 저장하고 확인을 요청한다. 404 면 경로 안내를 붙인다. */
 async function callApi(args: Record<string, unknown>, ctx: RunContext): Promise<ToolOutcome> {
   const req = validateCall(args);
   if (typeof req === "string") return rejectCall(req, args, ctx);
+  const notListed = listedError(req, ctx);
+  if (notListed) return fail(notListed, { appKey: req.app, method: req.method, path: req.path, rejected: true });
   if (!CONFIRM_METHODS.has(req.method)) {
     const outcome = await executeRequest(req, ctx);
     const app = findDevChatApp(req.app);
@@ -122,7 +156,8 @@ async function callApi(args: Record<string, unknown>, ctx: RunContext): Promise<
   return {
     content: JSON.stringify({
       status: "confirmation_required",
-      message: "사용자 확인 필요: 무엇을 바꾸는지 한 문장으로 묻고 답을 끝내세요. 사용자가 동의하면 관문이 이 요청을 그대로 실행합니다.",
+      message: "사용자 확인 필요: 무엇을·무엇으로·언제부터·계속 적용인지 한 문장으로 묻고 답을 끝내세요. 사용자가 동의하면 관문이 이 요청을 그대로 실행합니다.",
+      request: requestSummary(req),
     }),
     appKey: req.app,
     method: req.method,

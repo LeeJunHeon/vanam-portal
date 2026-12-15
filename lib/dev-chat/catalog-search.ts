@@ -107,11 +107,12 @@ function similarity(a: string, b: string): number {
 /** 목록에서 경로가 가장 비슷한 것 1~3개(같은 경로는 한 번만). */
 export function similarPaths(entries: CatalogEntry[], path: string, count: number = SIMILAR_COUNT): string[] {
   const unique = [...new Set(entries.map((e) => e.path))];
-  return unique
+  const scored = unique
     .map((p, idx) => ({ p, idx, score: similarity(path, p) }))
-    .sort((a, b) => b.score - a.score || a.idx - b.idx)
-    .slice(0, count)
-    .map((x) => x.p);
+    .sort((a, b) => b.score - a.score || a.idx - b.idx);
+  // 앞의 /api 만 같은 것(점수 1 이하)은 더 비슷한 것이 있으면 뺀다
+  const related = scored.filter((x) => x.score > 1);
+  return (related.length > 0 ? related : scored).slice(0, count).map((x) => x.p);
 }
 
 /** 앱 기준 경로의 원본 형식(목록 원본에 있던 그대로). 목록에 없으면 null. */
