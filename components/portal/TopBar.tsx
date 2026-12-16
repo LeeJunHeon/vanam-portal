@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { LogOut } from "lucide-react";
 import { useSession, signOut } from "next-auth/react";
 import NotificationBell from "@/components/NotificationBell";
+import ThemeToggle from "@/components/ThemeToggle";
 import { TodayButton } from "@/components/portal/today/TodayProvider";
 import { clearTodayCache } from "@/components/portal/today/useAssistantToday";
 
@@ -46,9 +47,10 @@ export default function TopBar() {
           </div>
         </div>
 
-        {/* 우측: 내 할 일(업무 관리) + 알림 + 사용자 정보 + 로그아웃 */}
+        {/* 우측: 내 할 일(업무 관리) + 화면 테마 + 알림 + 사용자 정보 + 로그아웃 */}
         <div className="flex items-center gap-2 sm:gap-3">
           <TodayButton />
+          <ThemeToggle compact />
           <NotificationBell
             apiUrl="/hr/api/portal-notifications"
             crossOrigin

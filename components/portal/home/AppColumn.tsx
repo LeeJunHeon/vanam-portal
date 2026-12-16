@@ -100,7 +100,7 @@ function OrderEditButton({ label, icon, disabled, onClick, haspopup }: {
       disabled={disabled}
       aria-haspopup={haspopup ? "dialog" : undefined}
       className="flex items-center gap-1 px-2 rounded-lg transition-colors hover:bg-white hover:text-gray-700 disabled:opacity-50 disabled:hover:bg-transparent"
-      style={{ height: "28px", fontSize: "12px", color: icon === "done" ? "#2563eb" : "#6b7280", fontWeight: icon === "done" ? 600 : 500 }}
+      style={{ height: "28px", fontSize: "12px", color: icon === "done" ? "var(--ui-text-blue-600)" : "var(--ui-text-gray-500)", fontWeight: icon === "done" ? 600 : 500 }}
     >
       <Icon size={13} aria-hidden />
       {label}
@@ -157,7 +157,7 @@ function MobileAppRow({ children, resetKey }: { children: React.ReactNode; reset
         <>
           <div
             className="absolute inset-y-0 -left-4 sm:-left-5 w-10 pointer-events-none"
-            style={{ background: "linear-gradient(to left, transparent, #f0f2f5)" }}
+            style={{ background: "linear-gradient(to left, transparent, var(--ui-canvas))" }}
             aria-hidden
           />
           <ScrollHintButton side="left" onClick={() => scrollByChips(-1)} />
@@ -167,7 +167,7 @@ function MobileAppRow({ children, resetKey }: { children: React.ReactNode; reset
         <>
           <div
             className="absolute inset-y-0 -right-4 sm:-right-5 w-10 pointer-events-none"
-            style={{ background: "linear-gradient(to right, transparent, #f0f2f5)" }}
+            style={{ background: "linear-gradient(to right, transparent, var(--ui-canvas))" }}
             aria-hidden
           />
           <ScrollHintButton side="right" onClick={() => scrollByChips(1)} />
@@ -187,7 +187,7 @@ function ScrollHintButton({ side, onClick }: { side: "left" | "right"; onClick: 
       className={`absolute top-1/2 -translate-y-1/2 ${side === "left" ? "-left-2" : "-right-2"} flex items-center justify-center rounded-full bg-white shadow-md`}
       style={{ width: "28px", height: "28px", zIndex: 20 }}
     >
-      <Icon size={16} color="#374151" />
+      <Icon size={16} style={{ color: "var(--ui-text-gray-700)" }} />
     </button>
   );
 }
@@ -200,8 +200,8 @@ function sortableStyle(
   return {
     transform: CSS.Transform.toString(s.transform),
     transition: s.transition,
-    border: editing ? (dropTarget ? DROP_BORDER : EDIT_BORDER) : "0.5px solid #e5e7eb",
-    backgroundColor: dropTarget ? DROP_BG : "#ffffff",
+    border: editing ? (dropTarget ? DROP_BORDER : EDIT_BORDER) : "0.5px solid var(--ui-gray-200)",
+    backgroundColor: dropTarget ? DROP_BG : "var(--ui-white)",
     opacity: s.isDragging ? 0.6 : 1,
     zIndex: s.isDragging ? 10 : undefined,
     position: "relative",
@@ -217,8 +217,8 @@ function StatusBadge({ online }: { online: boolean }) {
       style={{
         fontSize: "10px",
         padding: "2px 7px",
-        backgroundColor: online ? "#dcfce7" : "#fee2e2",
-        color: online ? "#15803d" : "#dc2626",
+        backgroundColor: online ? "var(--ui-green-100)" : "var(--ui-red-100)",
+        color: online ? "var(--ui-text-green-700)" : "var(--ui-text-red-600)",
       }}
     >
       {online ? "운영중" : "중지"}
@@ -229,7 +229,7 @@ function StatusBadge({ online }: { online: boolean }) {
 function SummaryLine({ app, summary }: { app: AppKey; summary: AppSummary }) {
   const text = [summary.stat1, summary.stat2].filter(Boolean).join(" · ") || PORTAL_APPS[app].description;
   return (
-    <div className="flex items-center gap-1 min-w-0" style={{ fontSize: "11px", color: "#6b7280", marginTop: "6px" }}>
+    <div className="flex items-center gap-1 min-w-0" style={{ fontSize: "11px", color: "var(--ui-text-gray-500)", marginTop: "6px" }}>
       {summary.connState &&
         (summary.connState === "online" ? (
           <Wifi size={12} className="text-emerald-500 flex-shrink-0" />
@@ -252,12 +252,12 @@ function AppCardItem({ app, summary, editing }: { app: AppKey; summary: AppSumma
   const body = (
     <>
       <div className="flex items-center gap-2 min-w-0">
-        {editing && <GripVertical size={14} className="flex-shrink-0" style={{ color: "#94a3b8" }} aria-hidden />}
+        {editing && <GripVertical size={14} className="flex-shrink-0" style={{ color: "var(--ui-text-slate-400)" }} aria-hidden />}
         <div
           className="flex items-center justify-center rounded-lg flex-shrink-0"
           style={{ width: "32px", height: "32px", backgroundColor: meta.iconBgColor }}
         >
-          <Icon size={16} color={meta.iconColor} strokeWidth={1.8} />
+          <Icon size={16} style={{ color: meta.iconColor }} strokeWidth={1.8} />
         </div>
         <span className="font-bold text-gray-900 truncate flex-1" style={{ fontSize: "13px" }}>{meta.name}</span>
         <StatusBadge online={online} />
@@ -284,7 +284,7 @@ function AppCardItem({ app, summary, editing }: { app: AppKey; summary: AppSumma
     <a
       ref={setNodeRef}
       href={meta.base}
-      className="rounded-[12px] block transition-colors hover:border-[#93c5fd]"
+      className="rounded-[12px] block transition-colors hover:border-[var(--ui-blue-300)]"
       style={{ ...sortStyle, padding: "12px" }}
     >
       {body}
@@ -302,19 +302,19 @@ function AppChip({ app, summary, editing }: { app: AppKey; summary: AppSummary; 
 
   const body = (
     <>
-      {editing && <GripVertical size={12} className="flex-shrink-0 -mr-0.5" style={{ color: "#94a3b8" }} aria-hidden />}
+      {editing && <GripVertical size={12} className="flex-shrink-0 -mr-0.5" style={{ color: "var(--ui-text-slate-400)" }} aria-hidden />}
       <div
         className="flex items-center justify-center rounded-lg flex-shrink-0"
         style={{ width: "32px", height: "32px", backgroundColor: meta.iconBgColor }}
       >
-        <Icon size={16} color={meta.iconColor} strokeWidth={1.8} />
+        <Icon size={16} style={{ color: meta.iconColor }} strokeWidth={1.8} />
       </div>
       <span className="font-bold text-gray-900 whitespace-nowrap truncate flex-1 min-w-0" style={{ fontSize: "13px" }} title={meta.name}>
         {meta.name}
       </span>
       <span
         className="rounded-full flex-shrink-0"
-        style={{ width: "7px", height: "7px", backgroundColor: online ? "#22c55e" : "#dc2626" }}
+        style={{ width: "7px", height: "7px", backgroundColor: online ? "var(--ui-green-500)" : "var(--ui-red-600)" }}
         aria-label={online ? "운영중" : "중지"}
       />
     </>

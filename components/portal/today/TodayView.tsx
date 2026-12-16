@@ -50,9 +50,9 @@ export function SetupGuide({ compact = false }: { compact?: boolean }) {
   return (
     <div className={`flex flex-col items-start ${compact ? "gap-2" : "gap-3"}`} style={{ padding: compact ? "6px 0" : "4px 0" }}>
       <div className="flex flex-col gap-1">
-        <p className="font-semibold" style={{ fontSize: "13px", color: "#111827" }}>업무 관리를 아직 설정하지 않았습니다.</p>
+        <p className="font-semibold" style={{ fontSize: "13px", color: "var(--ui-text-gray-900)" }}>업무 관리를 아직 설정하지 않았습니다.</p>
         {!compact && (
-          <p style={{ fontSize: "12px", color: "#6b7280", lineHeight: 1.5 }}>
+          <p style={{ fontSize: "12px", color: "var(--ui-text-gray-500)", lineHeight: 1.5 }}>
             처음 한 번 설정하면 매일 아침 할 일이 여기에 나옵니다.
           </p>
         )}
@@ -70,7 +70,7 @@ export function SetupGuide({ compact = false }: { compact?: boolean }) {
 
 export function EmptyTasks() {
   return (
-    <p className="flex items-center" style={{ fontSize: "12px", color: "#9ca3af", height: "36px" }}>
+    <p className="flex items-center" style={{ fontSize: "12px", color: "var(--ui-text-gray-400)", height: "36px" }}>
       오늘 처리할 할 일이 없습니다.
     </p>
   );
@@ -82,24 +82,24 @@ export function StatusLine({ data }: { data: TodayData }) {
   return (
     <div
       className="flex items-center gap-1.5 flex-wrap"
-      style={{ fontSize: "11px", color: "#9ca3af", borderTop: "0.5px solid #f3f4f6", paddingTop: "8px", minHeight: "25px" }}
+      style={{ fontSize: "11px", color: "var(--ui-text-gray-400)", borderTop: "0.5px solid var(--ui-gray-100)", paddingTop: "8px", minHeight: "25px" }}
     >
       {status.banner === "connect" || status.banner === "setup" ? (
         // 설정이 덜 된 상태는 눈에 띄게(주황 바탕 줄)
         <div
           className="flex items-center gap-2 flex-wrap w-full rounded-lg"
-          style={{ backgroundColor: "#fff7ed", padding: "6px 10px" }}
+          style={{ backgroundColor: "var(--ui-orange-50)", padding: "6px 10px" }}
         >
-          <span style={{ fontSize: "12px", color: "#ea580c", fontWeight: 600 }}>{BANNER_TEXT[status.banner]}</span>
-          <a href={HELP_URL} className="ml-auto font-medium hover:underline" style={{ fontSize: "12px", color: "#2563eb" }}>
+          <span style={{ fontSize: "12px", color: "var(--ui-text-orange-600)", fontWeight: 600 }}>{BANNER_TEXT[status.banner]}</span>
+          <a href={HELP_URL} className="ml-auto font-medium hover:underline" style={{ fontSize: "12px", color: "var(--ui-text-blue-600)" }}>
             설정 방법 보기
           </a>
         </div>
       ) : status.banner === "stale" ? (
         <>
-          <span style={{ color: "#ea580c", fontWeight: 500 }}>최근 분석 없음</span>
+          <span style={{ color: "var(--ui-text-orange-600)", fontWeight: 500 }}>최근 분석 없음</span>
           <span aria-hidden>·</span>
-          <a href={TROUBLE_URL} className="hover:underline" style={{ color: "#2563eb" }}>해결 방법</a>
+          <a href={TROUBLE_URL} className="hover:underline" style={{ color: "var(--ui-text-blue-600)" }}>해결 방법</a>
         </>
       ) : (
         <span className="tabular-nums">

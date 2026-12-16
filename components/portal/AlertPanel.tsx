@@ -121,25 +121,25 @@ export default function AlertPanel({ data: nas, stale }: { data: NasStatus | nul
     now: track.at,
   });
 
-  const iconBg: Record<string, string> = { warn: "#fef9c3", error: "#fee2e2", info: "#e0f2fe" };
-  const iconText: Record<string, string> = { warn: "#854d0e", error: "#991b1b", info: "#0c4a6e" };
+  const iconBg: Record<string, string> = { warn: "var(--ui-yellow-100)", error: "var(--ui-red-100)", info: "var(--ui-sky-100)" };
+  const iconText: Record<string, string> = { warn: "var(--ui-text-yellow-800)", error: "var(--ui-text-red-800)", info: "var(--ui-text-sky-900)" };
   const iconChar: Record<string, string> = { warn: "!", error: "!", info: "i" };
 
   return (
-    <div className="bg-white rounded-[12px] p-4" style={{ border: "0.5px solid #e5e7eb" }}>
-      <p style={{ fontSize: "11px", fontWeight: 500, color: "#9ca3af", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "10px" }}>
+    <div className="bg-white rounded-[12px] p-4" style={{ border: "0.5px solid var(--ui-gray-200)" }}>
+      <p style={{ fontSize: "11px", fontWeight: 500, color: "var(--ui-text-gray-400)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: "10px" }}>
         알림
       </p>
 
       {alerts.length === 0 && (
-        <p style={{ fontSize: "12px", color: "#9ca3af", textAlign: "center", padding: "16px 0" }}>새로운 알림이 없습니다</p>
+        <p style={{ fontSize: "12px", color: "var(--ui-text-gray-400)", textAlign: "center", padding: "16px 0" }}>새로운 알림이 없습니다</p>
       )}
 
       {alerts.map((alert, i) => {
         const rowStyle = {
           display: "flex", gap: "8px", alignItems: "flex-start",
           padding: "7px 0",
-          borderBottom: i < alerts.length - 1 ? "0.5px solid #f9fafb" : "none",
+          borderBottom: i < alerts.length - 1 ? "0.5px solid var(--ui-gray-50)" : "none",
         } as const;
         const body = (
           <>
@@ -152,8 +152,8 @@ export default function AlertPanel({ data: nas, stale }: { data: NasStatus | nul
               {iconChar[alert.type]}
             </div>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: "11px", color: "#374151", lineHeight: 1.4 }}>{alert.text}</div>
-              <div style={{ fontSize: "10px", color: "#9ca3af" }}>{alert.sub}</div>
+              <div style={{ fontSize: "11px", color: "var(--ui-text-gray-700)", lineHeight: 1.4 }}>{alert.text}</div>
+              <div style={{ fontSize: "10px", color: "var(--ui-text-gray-400)" }}>{alert.sub}</div>
             </div>
           </>
         );
@@ -167,7 +167,7 @@ export default function AlertPanel({ data: nas, stale }: { data: NasStatus | nul
             style={{ ...rowStyle, padding: "7px 8px", margin: "0 -8px", textDecoration: "none", cursor: "pointer" }}
           >
             {body}
-            <ChevronRight size={12} color="#d1d5db" style={{ flexShrink: 0, marginTop: "3px" }} aria-hidden />
+            <ChevronRight size={12} style={{ flexShrink: 0, marginTop: "3px", color: "var(--ui-text-gray-300)" }} aria-hidden />
           </a>
         ) : (
           <div key={alert.id} style={rowStyle}>{body}</div>

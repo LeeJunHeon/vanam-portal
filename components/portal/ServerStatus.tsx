@@ -25,13 +25,13 @@ function MetricBar({ label, value, max, unit, color, extra }: {
         display: "flex", justifyContent: "space-between", alignItems: "baseline",
         flexWrap: "wrap", columnGap: "6px", fontSize: "11px", lineHeight: 1.4, marginBottom: "3px",
       }}>
-        <span style={{ color: "#9ca3af" }}>{label}</span>
-        <span style={{ color: "#374151", fontWeight: 500, marginLeft: "auto", textAlign: "right" }}>
+        <span style={{ color: "var(--ui-text-gray-400)" }}>{label}</span>
+        <span style={{ color: "var(--ui-text-gray-700)", fontWeight: 500, marginLeft: "auto", textAlign: "right" }}>
           {display}
-          {extra && <span style={{ fontSize: "10px", color: "#9ca3af", fontWeight: 400 }}> {extra}</span>}
+          {extra && <span style={{ fontSize: "10px", color: "var(--ui-text-gray-400)", fontWeight: 400 }}> {extra}</span>}
         </span>
       </div>
-      <div style={{ background: "#f3f4f6", borderRadius: "3px", height: "4px" }}>
+      <div style={{ background: "var(--ui-gray-100)", borderRadius: "3px", height: "4px" }}>
         <div style={{ width: `${pct}%`, height: "4px", borderRadius: "3px", background: color, transition: "width 0.4s" }} />
       </div>
     </div>
@@ -70,17 +70,17 @@ export default function ServerStatus({ data, stale }: { data: NasStatus | null; 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
       {/* NAS 리소스 */}
-      <div className="bg-white rounded-[12px] p-4" style={{ border: "0.5px solid #e5e7eb" }}>
+      <div className="bg-white rounded-[12px] p-4" style={{ border: "0.5px solid var(--ui-gray-200)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", columnGap: "8px", marginBottom: "12px" }}>
-          <p style={{ fontSize: "11px", fontWeight: 500, color: "#9ca3af", textTransform: "uppercase", letterSpacing: "0.08em" }}>
+          <p style={{ fontSize: "11px", fontWeight: 500, color: "var(--ui-text-gray-400)", textTransform: "uppercase", letterSpacing: "0.08em" }}>
             서버 상태
           </p>
           {(hasUptime || sampledTime) && (
-            <span style={{ fontSize: "10px", color: "#9ca3af", marginLeft: "auto" }}>
+            <span style={{ fontSize: "10px", color: "var(--ui-text-gray-400)", marginLeft: "auto" }}>
               {hasUptime && `업타임 ${data!.uptimeDays}일`}
               {hasUptime && sampledTime && " · "}
               {sampledTime && (
-                <span style={stale ? { color: "#ea580c" } : undefined}>
+                <span style={stale ? { color: "var(--ui-text-orange-600)" } : undefined}>
                   {sampledTime} 기준{stale && " (갱신 지연)"}
                 </span>
               )}
@@ -111,9 +111,9 @@ export default function ServerStatus({ data, stale }: { data: NasStatus | null; 
         />
         {cert && (
           <div style={{
-            borderTop: "0.5px solid #f3f4f6", paddingTop: "8px", marginTop: "2px",
+            borderTop: "0.5px solid var(--ui-gray-100)", paddingTop: "8px", marginTop: "2px",
             fontSize: "11px",
-            color: cert.status === "error" ? "#dc2626" : cert.status === "warn" ? "#ea580c" : "#9ca3af",
+            color: cert.status === "error" ? "var(--ui-text-red-600)" : cert.status === "warn" ? "var(--ui-text-orange-600)" : "var(--ui-text-gray-400)",
           }}>
             {certLine(cert)}
           </div>

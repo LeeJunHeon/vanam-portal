@@ -162,7 +162,7 @@ export default function PortalHome() {
         <main className="flex-1 min-w-0 flex flex-col gap-4">
           {editing && <EditBanner onReset={() => setConfirmReset(true)} onDone={finishEdit} />}
 
-          <div className="bg-white rounded-[12px] p-4 flex flex-col gap-6" style={{ border: "0.5px solid #e5e7eb" }}>
+          <div className="bg-white rounded-[12px] p-4 flex flex-col gap-6" style={{ border: "0.5px solid var(--ui-gray-200)" }}>
             <FavoritesSection
               items={pinnedItems}
               ready={launcher.ready}

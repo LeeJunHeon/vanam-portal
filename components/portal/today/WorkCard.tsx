@@ -21,10 +21,10 @@ const TASKS_URL = `${BASE}/?page=tasks`;
 const TEAM_URL = `${BASE}/?page=team`;
 const MAX_ROWS = 8; // 할 일 탭 전체·일정 탭 한 날 최대 줄 수
 const TOP_BAR_HEIGHT = "56px"; // 고정 상단바 — 상단바 버튼으로 이동할 때 카드 머리글이 가리지 않게
-const SKELETON_BG = "#f3f4f6";
+const SKELETON_BG = "var(--ui-gray-100)";
 
 const CARD_CLASS = "bg-white rounded-[12px] min-w-0 flex-col gap-2";
-const CARD_STYLE: React.CSSProperties = { border: "0.5px solid #e5e7eb", padding: "10px 12px 8px" };
+const CARD_STYLE: React.CSSProperties = { border: "0.5px solid var(--ui-gray-200)", padding: "10px 12px 8px" };
 const PLACEMENT_CLASS = { top: "flex lg:hidden", side: "hidden lg:flex" } as const;
 type Placement = keyof typeof PLACEMENT_CLASS;
 
@@ -40,11 +40,11 @@ interface BadgeSpec {
 }
 
 const BADGE = {
-  new: { bg: "#dbeafe", fg: "#2563eb" },
-  overdue: { bg: "#fee2e2", fg: "#dc2626" },
-  today: { bg: "#ffedd5", fg: "#ea580c" },
-  gray: { bg: "#f3f4f6", fg: "#6b7280" },
-  mine: { bg: "#ede9fe", fg: "#5b21b6" },
+  new: { bg: "var(--ui-blue-100)", fg: "var(--ui-text-blue-600)" },
+  overdue: { bg: "var(--ui-red-100)", fg: "var(--ui-text-red-600)" },
+  today: { bg: "var(--ui-orange-100)", fg: "var(--ui-text-orange-600)" },
+  gray: { bg: "var(--ui-gray-100)", fg: "var(--ui-text-gray-500)" },
+  mine: { bg: "var(--ui-violet-100)", fg: "var(--ui-text-violet-800)" },
 } as const;
 
 function Badges({ items }: { items: BadgeSpec[] }) {
@@ -70,7 +70,7 @@ function MoreLink({ text, href, indent }: { text: string; href: string; indent: 
     <a
       href={href}
       className="flex items-center h-9 lg:h-8 hover:underline"
-      style={{ fontSize: "11px", color: "#6b7280", paddingLeft: indent, textDecoration: "none" }}
+      style={{ fontSize: "11px", color: "var(--ui-text-gray-500)", paddingLeft: indent, textDecoration: "none" }}
     >
       {text}
     </a>
@@ -135,7 +135,7 @@ function TaskRow({ task, today, actions }: { task: TodayTask; today: string; act
           onChange={() => actions.onComplete(task)}
           aria-label={`${task.title} 완료`}
           className="w-4 h-4 cursor-pointer"
-          style={{ accentColor: "#0d9488" }}
+          style={{ accentColor: "var(--ui-text-teal-600)" }}
         />
       </label>
       <a
@@ -145,7 +145,7 @@ function TaskRow({ task, today, actions }: { task: TodayTask; today: string; act
       >
         <span
           className="truncate flex-1 min-w-0"
-          style={{ fontSize: "13px", color: "#1f2937", textDecoration: checked ? "line-through" : undefined }}
+          style={{ fontSize: "13px", color: "var(--ui-text-gray-800)", textDecoration: checked ? "line-through" : undefined }}
           title={task.title}
         >
           {task.title}
@@ -170,7 +170,7 @@ function TasksPanel({ data, actions }: { data: TodayData; actions: TaskActions }
         if (rows.length === 0) return null;
         return (
           <section key={b.key} aria-label={b.label}>
-            <h3 className="flex items-center" style={{ fontSize: "11px", fontWeight: 600, color: "#6b7280", height: "22px" }}>
+            <h3 className="flex items-center" style={{ fontSize: "11px", fontWeight: 600, color: "var(--ui-text-gray-500)", height: "22px" }}>
               {b.label}
             </h3>
             <ul className="flex flex-col">
@@ -226,9 +226,9 @@ function DateStrip({ days, counts, selected, onSelect, panelId }: {
             onKeyDown={(e) => onArrowKey(e, i, days.length, onSelect)}
             className={`flex flex-col items-center justify-center rounded-lg min-w-0 transition-colors ${sel ? "" : "hover:bg-gray-50"}`}
             style={{
-              border: `1px solid ${sel ? "#0f766e" : "transparent"}`,
-              backgroundColor: sel ? "#f0fdfa" : undefined,
-              color: sel ? "#0f766e" : weekend ? "#9ca3af" : "#374151",
+              border: `1px solid ${sel ? "var(--ui-teal-700)" : "transparent"}`,
+              backgroundColor: sel ? "var(--ui-teal-50)" : undefined,
+              color: sel ? "var(--ui-text-teal-700)" : weekend ? "var(--ui-text-gray-400)" : "var(--ui-text-gray-700)",
               fontWeight: sel ? 600 : 500,
               lineHeight: 1.2,
             }}
@@ -236,7 +236,7 @@ function DateStrip({ days, counts, selected, onSelect, panelId }: {
             <span className="whitespace-nowrap" style={{ fontSize: "11px" }}>{i === 0 ? "오늘" : `${WEEKDAYS[wd]} ${Number(d.slice(8, 10))}`}</span>
             <span
               className="tabular-nums"
-              style={{ fontSize: "10px", color: counts[i] === 0 ? "#d1d5db" : sel ? "#0f766e" : "#6b7280" }}
+              style={{ fontSize: "10px", color: counts[i] === 0 ? "var(--ui-text-gray-300)" : sel ? "var(--ui-text-teal-700)" : "var(--ui-text-gray-500)" }}
             >
               {counts[i]}
             </span>
@@ -259,14 +259,14 @@ function EventRow({ event, past }: { event: ScheduleEvent; past: boolean }) {
         className="flex-shrink-0 tabular-nums whitespace-nowrap"
         style={{
           width: TIME_COL_WIDTH, fontSize: "12px",
-          color: past ? PAST_COLOR : span ? "#374151" : "#6b7280", fontWeight: span ? 500 : 400,
+          color: past ? PAST_COLOR : span ? "var(--ui-text-gray-700)" : "var(--ui-text-gray-500)", fontWeight: span ? 500 : 400,
         }}
       >
         {span ? "종일" : (event.start ?? "")}
       </span>
       <span
         className="truncate flex-1 min-w-0"
-        style={{ fontSize: "13px", color: past ? PAST_COLOR : "#1f2937" }}
+        style={{ fontSize: "13px", color: past ? PAST_COLOR : "var(--ui-text-gray-800)" }}
         title={event.location ? `${event.title} · ${event.location}` : event.title}
       >
         {event.title}
@@ -294,7 +294,7 @@ function SchedulePanel({ data, now }: { data: TodayData; now: KstNow | null }) {
       <DateStrip days={days} counts={counts} selected={index} onSelect={setSelected} panelId={listId} />
       <div id={listId} role="tabpanel" aria-label={`${formatTodayDate(day)} 일정`}>
         {all.length === 0 ? (
-          <p className="flex items-center" style={{ fontSize: "12px", color: "#9ca3af", height: "36px" }}>일정이 없습니다</p>
+          <p className="flex items-center" style={{ fontSize: "12px", color: "var(--ui-text-gray-400)", height: "36px" }}>일정이 없습니다</p>
         ) : (
           <>
             <ul className="flex flex-col">
@@ -337,7 +337,7 @@ function WorkCardSkeleton({ placement }: { placement: Placement }) {
           </div>
         ))}
       </div>
-      <div className="flex items-center" style={{ borderTop: "0.5px solid #f3f4f6", paddingTop: "8px", minHeight: "25px" }}>
+      <div className="flex items-center" style={{ borderTop: "0.5px solid var(--ui-gray-100)", paddingTop: "8px", minHeight: "25px" }}>
         <Bar width="55%" height={11} />
       </div>
     </div>
@@ -367,12 +367,12 @@ export default function WorkCard({ placement }: { placement: Placement }) {
       aria-labelledby={titleId}
     >
       <div className="flex items-center gap-2 min-w-0 whitespace-nowrap" style={{ height: "28px" }}>
-        <h2 id={titleId} className="font-bold flex-shrink-0" style={{ fontSize: "15px", color: "#111827" }}>내 업무</h2>
-        <span className="truncate min-w-0" style={{ fontSize: "11px", color: "#9ca3af" }}>{formatTodayDate(data.date)}</span>
+        <h2 id={titleId} className="font-bold flex-shrink-0" style={{ fontSize: "15px", color: "var(--ui-text-gray-900)" }}>내 업무</h2>
+        <span className="truncate min-w-0" style={{ fontSize: "11px", color: "var(--ui-text-gray-400)" }}>{formatTodayDate(data.date)}</span>
         <a
           href={tab === "tasks" ? TASKS_URL : TEAM_URL}
           className="ml-auto flex items-center gap-0.5 hover:underline flex-shrink-0"
-          style={{ fontSize: "11px", color: "#2563eb" }}
+          style={{ fontSize: "11px", color: "var(--ui-text-blue-600)" }}
         >
           전체 보기 <ArrowRight size={12} aria-hidden />
         </a>
@@ -382,7 +382,7 @@ export default function WorkCard({ placement }: { placement: Placement }) {
         role="tablist"
         aria-label="내 업무"
         className="grid grid-cols-2 rounded-lg"
-        style={{ height: "32px", backgroundColor: "#f3f4f6", padding: "2px", gap: "2px" }}
+        style={{ height: "32px", backgroundColor: "var(--ui-gray-100)", padding: "2px", gap: "2px" }}
       >
         {TABS.map((t, i) => {
           const sel = tab === t.key;
@@ -402,9 +402,9 @@ export default function WorkCard({ placement }: { placement: Placement }) {
               style={{
                 fontSize: "12px",
                 fontWeight: sel ? 600 : 500,
-                color: sel ? "#111827" : "#6b7280",
-                backgroundColor: sel ? "#ffffff" : "transparent",
-                border: `0.5px solid ${sel ? "#e5e7eb" : "transparent"}`,
+                color: sel ? "var(--ui-text-gray-900)" : "var(--ui-text-gray-500)",
+                backgroundColor: sel ? "var(--ui-white)" : "transparent",
+                border: `0.5px solid ${sel ? "var(--ui-gray-200)" : "transparent"}`,
               }}
             >
               {t.label}

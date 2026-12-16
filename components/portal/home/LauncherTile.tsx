@@ -37,7 +37,7 @@ function TileFace({ item, badge }: { item: MenuItem; badge?: React.ReactNode }) 
         className="text-center text-[11px] sm:text-[12px]"
         style={{
           fontWeight: 500,
-          color: "#1f2937",
+          color: "var(--ui-text-gray-800)",
           lineHeight: 1.3,
           marginTop: "6px",
           wordBreak: "keep-all",
@@ -50,7 +50,7 @@ function TileFace({ item, badge }: { item: MenuItem; badge?: React.ReactNode }) 
       >
         {item.label}
       </span>
-      <span style={{ fontSize: "10px", color: "#6b7280", marginTop: "2px" }}>{app.short}</span>
+      <span style={{ fontSize: "10px", color: "var(--ui-text-gray-500)", marginTop: "2px" }}>{app.short}</span>
     </>
   );
 }
@@ -81,7 +81,7 @@ export function SortablePinnedTile({ item, onRemove }: { item: MenuItem; onRemov
     <>
       <span
         className={`absolute flex items-center justify-center rounded-full bg-white shadow-sm ${BADGE_DOT_CLASS} ${BADGE_TL_CLASS}`}
-        style={{ color: "#64748b" }}
+        style={{ color: "var(--ui-text-slate-500)" }}
         aria-hidden
       >
         <GripVertical size={12} />
@@ -98,7 +98,7 @@ export function SortablePinnedTile({ item, onRemove }: { item: MenuItem; onRemov
       >
         <span
           className={`flex items-center justify-center rounded-full ${BADGE_DOT_CLASS}`}
-          style={{ backgroundColor: "#4b5563" }}
+          style={{ backgroundColor: "var(--ui-gray-600)" }}
         >
           <Minus size={12} color="#ffffff" strokeWidth={3} />
         </span>
@@ -116,7 +116,7 @@ export function SortablePinnedTile({ item, onRemove }: { item: MenuItem; onRemov
         transform: CSS.Transform.toString(transform),
         transition,
         border: dropTarget ? DROP_BORDER : EDIT_BORDER,
-        backgroundColor: dropTarget ? DROP_BG : "#ffffff",
+        backgroundColor: dropTarget ? DROP_BG : "var(--ui-white)",
         opacity: isDragging ? 0.6 : 1,
         zIndex: isDragging ? 10 : undefined,
         position: "relative",
@@ -146,7 +146,7 @@ export function AddTile({
   const badge = (
     <span
       className={`absolute flex items-center justify-center rounded-full ${BADGE_DOT_CLASS} ${BADGE_TR_CLASS}`}
-      style={{ backgroundColor: "#2563eb" }}
+      style={{ backgroundColor: "var(--ui-blue-600)" }}
       aria-hidden
     >
       <Plus size={12} color="#ffffff" strokeWidth={3} />
@@ -174,7 +174,7 @@ export function AddTile({
       >
         <span
           className={`flex items-center justify-center rounded-full ${BADGE_DOT_CLASS}`}
-          style={{ backgroundColor: "#6b7280" }}
+          style={{ backgroundColor: "var(--ui-gray-500)" }}
         >
           <Eraser size={12} color="#ffffff" />
         </span>
@@ -196,8 +196,8 @@ export function TileSkeleton({ count }: { count: number }) {
     <TileGrid>
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="flex flex-col items-center pt-1.5 pb-1 sm:pt-2 sm:pb-1.5" aria-hidden>
-          <div className={ICON_BOX_CLASS} style={{ backgroundColor: "#f3f4f6" }} />
-          <div style={{ width: "48px", height: "10px", borderRadius: "4px", backgroundColor: "#f3f4f6", marginTop: "8px" }} />
+          <div className={ICON_BOX_CLASS} style={{ backgroundColor: "var(--ui-gray-100)" }} />
+          <div style={{ width: "48px", height: "10px", borderRadius: "4px", backgroundColor: "var(--ui-gray-100)", marginTop: "8px" }} />
         </div>
       ))}
     </TileGrid>

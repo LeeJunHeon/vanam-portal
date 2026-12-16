@@ -29,7 +29,7 @@ export default function AllMenusSection({
   const shown = activeFilter === "all" ? groups : groups.filter((g) => g.app === activeFilter);
 
   return (
-    <section className="bg-white rounded-[12px]" style={{ border: "0.5px solid #e5e7eb" }}>
+    <section className="bg-white rounded-[12px]" style={{ border: "0.5px solid var(--ui-gray-200)" }}>
       <button
         type="button"
         onClick={onToggleOpen}
@@ -38,9 +38,9 @@ export default function AllMenusSection({
         className="w-full flex items-center gap-2 px-4 text-left"
         style={{ minHeight: "44px" }}
       >
-        <span style={{ fontSize: "13px", fontWeight: 700, color: "#111827" }}>전체 메뉴</span>
-        {ready && <span style={{ fontSize: "12px", color: "#6b7280" }}>{total}</span>}
-        <span className="ml-auto flex items-center gap-1" style={{ fontSize: "12px", color: "#6b7280" }}>
+        <span style={{ fontSize: "13px", fontWeight: 700, color: "var(--ui-text-gray-900)" }}>전체 메뉴</span>
+        {ready && <span style={{ fontSize: "12px", color: "var(--ui-text-gray-500)" }}>{total}</span>}
+        <span className="ml-auto flex items-center gap-1" style={{ fontSize: "12px", color: "var(--ui-text-gray-500)" }}>
           {open ? "접기" : "펼치기"}
           {open ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
         </span>
@@ -59,7 +59,7 @@ export default function AllMenusSection({
               />
             ))}
             {editing && (
-              <span className="ml-1" style={{ fontSize: "11px", color: "#6b7280" }}>
+              <span className="ml-1" style={{ fontSize: "11px", color: "var(--ui-text-gray-500)" }}>
                 별 = 즐겨찾기 · 눈 = 자주 쓰는 메뉴에서 숨김
               </span>
             )}
@@ -68,11 +68,11 @@ export default function AllMenusSection({
           {!ready ? (
             <div className="flex flex-col gap-1.5" aria-hidden>
               {[0, 1, 2].map((i) => (
-                <div key={i} style={{ height: "44px", borderRadius: "10px", backgroundColor: "#f3f4f6" }} />
+                <div key={i} style={{ height: "44px", borderRadius: "10px", backgroundColor: "var(--ui-gray-100)" }} />
               ))}
             </div>
           ) : shown.length === 0 ? (
-            <p style={{ fontSize: "12px", color: "#6b7280", padding: "8px 0" }}>불러온 메뉴가 없습니다.</p>
+            <p style={{ fontSize: "12px", color: "var(--ui-text-gray-500)", padding: "8px 0" }}>불러온 메뉴가 없습니다.</p>
           ) : (
             <div className="flex flex-col gap-4">
               {shown.map((g) => (
@@ -83,8 +83,8 @@ export default function AllMenusSection({
                       style={{ width: "8px", height: "8px", backgroundColor: PORTAL_APPS[g.app].tileFg }}
                       aria-hidden
                     />
-                    <span style={{ fontSize: "12px", fontWeight: 700, color: "#374151" }}>{PORTAL_APPS[g.app].name}</span>
-                    <span style={{ fontSize: "11px", color: "#6b7280" }}>{g.items.length}</span>
+                    <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--ui-text-gray-700)" }}>{PORTAL_APPS[g.app].name}</span>
+                    <span style={{ fontSize: "11px", color: "var(--ui-text-gray-500)" }}>{g.items.length}</span>
                   </div>
                   <div
                     className="grid"
@@ -125,8 +125,8 @@ function FilterChip({ label, active, onClick }: { label: string; active: boolean
       style={{
         height: "32px",
         fontSize: "12px",
-        backgroundColor: active ? "#1f2937" : "#f3f4f6",
-        color: active ? "#ffffff" : "#374151",
+        backgroundColor: active ? "var(--ui-gray-800)" : "var(--ui-gray-100)",
+        color: active ? "#ffffff" : "var(--ui-text-gray-700)",
       }}
     >
       {label}
