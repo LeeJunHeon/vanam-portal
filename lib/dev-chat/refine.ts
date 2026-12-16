@@ -86,10 +86,22 @@ function compare(fieldValue: unknown, value: unknown): number {
   return x < y ? -1 : x > y ? 1 : 0;
 }
 
+/** 비교용 정규화: 소문자로 바꾸고 글자·숫자(한글 포함)만 남긴다(공백·기호 제거). */
+export function normalizeText(v: unknown): string {
+  return String(v ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+/** contains: 띄어쓰기·기호를 무시하고 비교한다. 조건 값이 기호뿐이면 소문자로만 비교한다. */
+function containsText(fieldValue: unknown, value: unknown): boolean {
+  const needle = normalizeText(value);
+  if (needle === "") return String(fieldValue ?? "").toLowerCase().includes(String(value ?? "").toLowerCase());
+  return normalizeText(fieldValue).includes(needle);
+}
+
 /** 항목 하나가 조건 하나를 만족하는지 */
 function matches(row: Row, w: RefineWhere): boolean {
   const v = getPath(row, w.field);
-  if (w.op === "contains") return String(v ?? "").toLowerCase().includes(String(w.value ?? "").toLowerCase());
+  if (w.op === "contains") return containsText(v, w.value);
   if (w.op === "in") return Array.isArray(w.value) && w.value.some((x) => v !== undefined && compare(v, x) === 0);
   if (v === undefined || v === null) return w.op === "ne";
   const c = compare(v, w.value);
@@ -203,6 +215,11 @@ function locateList(data: unknown, listPath: string | undefined, g: Guide): { ro
     .map(([k, v]) => longestArray(v as Row, `${k}.`))
     .filter((x): x is { rows: Row[]; key: string } => x !== null);
   return inner.length > 0 ? inner.reduce((a, b) => (b.rows.length > a.rows.length ? b : a)) : null;
+}
+
+/** 다듬기 전 목록 배열과 그 위치(다듬기와 같은 규칙). 없으면 null. */
+export function findList(data: unknown, listPath?: string): { rows: Row[]; key: string | null } | null {
+  return locateList(data, listPath, { lines: [], missing: false, condMissing: [] });
 }
 
 /** 배열 자리에 감싼 결과를 넣는다(최상위 열쇠면 다른 최상위 값은 그대로, 안쪽 경로면 그 자리에). */

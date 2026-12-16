@@ -47,6 +47,8 @@ export interface RunContext {
   catalogCache?: Map<string, import("@/lib/dev-chat/catalog-search").CatalogEntry[]>;
   /** 같은 요청 안에서 모델에게 목록을 이미 준 앱(다시 부르면 짧게 준다) */
   catalogListed?: Set<string>;
+  /** 같은 요청 안에서 검색 0건 보완(검색어 없이 다시)을 이미 했는지(한 요청에 한 번만) */
+  searchRetried?: boolean;
   /** 같은 요청 안에서 실패한 (도구·앱·method·경로)별 횟수 */
   failCounts?: Map<string, number>;
 }
@@ -63,4 +65,8 @@ export interface ToolOutcome {
   note?: string;
   /** 관문이 거절했는지(기록에는 남기지 않는다) */
   rejected?: boolean;
+  /** 다듬기 전 목록 항목 수(검색 0건 보완 판단용) */
+  listCount?: number;
+  /** 이 도구 호출 안에서 관문이 더 부른 요청(기록 표에 tool 행으로 따로 남긴다) */
+  extraLogs?: Omit<ToolOutcome, "content" | "extraLogs">[];
 }

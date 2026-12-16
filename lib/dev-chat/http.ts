@@ -1,7 +1,7 @@
 // 직원 쿠키로 앱의 화면용 API 를 부른다. 주소는 반드시 주소표 + 경로 검사를 거친다.
 import type { DevChatApp } from "@/lib/dev-chat/apps";
 import { buildAppUrl } from "@/lib/dev-chat/url-guard";
-import { refineData, type RefineOptions } from "@/lib/dev-chat/refine";
+import { findList, refineData, type RefineOptions } from "@/lib/dev-chat/refine";
 import { compactJson, shrinkJson } from "@/lib/dev-chat/shrink";
 
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -15,6 +15,18 @@ export interface AppCallResult {
   content: string;
   /** 응답 다듬기 요약(기록 note 용) */
   note?: string;
+  /** 다듬기 전 목록 배열의 항목 수(목록이 없거나 오류·사용법 응답이면 없음) */
+  listCount?: number;
+}
+
+/** 다듬기 전에 응답을 바꾸는 함수(검색 0건 보완용): 바꾼 데이터와 data 앞에 붙일 안내 */
+export type Prefilter = (data: unknown) => { data: unknown; notes: Record<string, unknown> };
+
+/** 응답 읽기 선택 사항 */
+interface ReadOptions {
+  compactMaxChars?: number;
+  refine?: RefineOptions;
+  prefilter?: Prefilter;
 }
 
 /** 쓰기 요청의 Origin 값(DEV_CHAT_PUBLIC_ORIGIN, 없으면 NEXTAUTH_URL 의 origin). */
@@ -49,11 +61,18 @@ function errorText(data: unknown): string {
   return "";
 }
 
+/** 안내(notes)를 status 와 data 사이에 넣을 JSON 조각("열쇠":값,…). 없으면 빈 글. */
+function notesPart(notes: Record<string, unknown> | undefined): string {
+  if (!notes || Object.keys(notes).length === 0) return "";
+  return JSON.stringify(notes).slice(1, -1) + ",";
+}
+
 /**
  * 응답을 모델용 문자열로 바꾼다(JSON 이 아니면 내용 대신 안내만).
- * compactMaxChars 가 있으면(사용법 안내) 빈 값만 지우고, 없으면 (다듬기 인자가 있으면 먼저 다듬고) 단계별로 줄인다.
+ * compactMaxChars 가 있으면(사용법 안내) 빈 값만 지우고, 없으면 (prefilter → 다듬기 인자가 있으면 다듬고) 단계별로 줄인다.
  */
-async function readResponse(res: Response, compactMaxChars?: number, refine?: RefineOptions): Promise<Omit<AppCallResult, "status">> {
+async function readResponse(res: Response, o: ReadOptions): Promise<Omit<AppCallResult, "status">> {
+  const { compactMaxChars, refine } = o;
   const type = res.headers.get("content-type") ?? "";
   if (!type.includes("json")) {
     await res.body?.cancel();
@@ -62,9 +81,11 @@ async function readResponse(res: Response, compactMaxChars?: number, refine?: Re
   const data: unknown = await res.json().catch(() => null);
   if (res.status >= 400) return { content: JSON.stringify({ status: res.status, error: errorText(data) }) };
   if (compactMaxChars) return { content: `{"status":${res.status},"data":${compactJson(data, compactMaxChars)}}` };
-  const refined = refineData(data, refine);
-  const text = shrinkJson(refined ? refined.data : data);
-  return { content: `{"status":${res.status},"data":${text}}`, note: refined?.note };
+  const listCount = findList(data, refine?.listPath)?.rows.length;
+  const pre = o.prefilter ? o.prefilter(data) : null;
+  const refined = refineData(pre ? pre.data : data, refine);
+  const text = shrinkJson(refined ? refined.data : pre ? pre.data : data);
+  return { content: `{"status":${res.status},${notesPart(pre?.notes)}"data":${text}}`, note: refined?.note, listCount };
 }
 
 /**
@@ -83,6 +104,8 @@ export async function callAppApi(
     compactMaxChars?: number;
     /** 받은 뒤 다듬기(앱으로 가는 요청에는 영향 없음) */
     refine?: RefineOptions;
+    /** 다듬기 전에 응답을 바꾸기(검색 0건 보완) */
+    prefilter?: Prefilter;
   },
 ): Promise<AppCallResult> {
   const url = buildAppUrl(app, path, options.query);
@@ -95,5 +118,6 @@ export async function callAppApi(
     cache: "no-store",
     signal: AbortSignal.timeout(Math.max(1000, Math.min(options.remainingMs, MAX_REQUEST_MS))),
   });
-  return { status: res.status, ...(await readResponse(res, options.compactMaxChars, options.refine)) };
+  const read = { compactMaxChars: options.compactMaxChars, refine: options.refine, prefilter: options.prefilter };
+  return { status: res.status, ...(await readResponse(res, read)) };
 }

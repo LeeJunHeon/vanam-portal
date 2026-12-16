@@ -107,6 +107,9 @@ async function runToolCalls(calls: ToolCall[], messages: ChatMessage[], ctx: Run
     const outcome = await runTool(call, ctx);
     const { content, appKey, method, path, status, durationMs, note } = outcome;
     await writeDevChatLog({ ...logBase(ctx), kind: "tool", tool: call.function.name, appKey, method, path, status, durationMs, note });
+    for (const x of outcome.extraLogs ?? []) {
+      await writeDevChatLog({ ...logBase(ctx), kind: "tool", tool: call.function.name, appKey: x.appKey, method: x.method, path: x.path, status: x.status, durationMs: x.durationMs, note: x.note });
+    }
     messages.push({ role: "tool", tool_call_id: call.id, content });
   }
 }

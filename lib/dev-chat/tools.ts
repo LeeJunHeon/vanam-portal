@@ -5,9 +5,10 @@ import { findCatalogEntry, notListedError } from "@/lib/dev-chat/catalog-match";
 import type { CatalogEntry } from "@/lib/dev-chat/catalog-search";
 import { getApiCatalog, loadCatalogEntries, pathHint, toAppPath, withHint } from "@/lib/dev-chat/catalog-tool";
 import { rememberApi } from "@/lib/dev-chat/conv-memo";
-import { callAppApi } from "@/lib/dev-chat/http";
+import { callAppApi, type Prefilter } from "@/lib/dev-chat/http";
 import { savePending } from "@/lib/dev-chat/pending";
 import { parseRefine } from "@/lib/dev-chat/refine";
+import { SEARCH_RETRY_NOTE, searchPrefilter, searchQuery } from "@/lib/dev-chat/search-retry";
 import { checkApiPath } from "@/lib/dev-chat/url-guard";
 import type { ApiRequest, RunContext, ToolCall, ToolOutcome } from "@/lib/dev-chat/types";
 
@@ -101,8 +102,8 @@ export function validateCall(args: Record<string, unknown>): ApiRequest | string
   return refine ? { ...req, refine } : req;
 }
 
-/** 검사를 마친 요청을 실제로 실행한다(보류 실행에도 쓴다). */
-export async function executeRequest(req: ApiRequest, ctx: RunContext): Promise<ToolOutcome> {
+/** 검사를 마친 요청을 실제로 실행한다(보류 실행에도 쓴다). prefilter 는 검색 0건 보완 때만. */
+export async function executeRequest(req: ApiRequest, ctx: RunContext, prefilter?: Prefilter): Promise<ToolOutcome> {
   const app = findDevChatApp(req.app);
   if (!app) return fail("알 수 없는 앱입니다.");
   const started = Date.now();
@@ -112,8 +113,9 @@ export async function executeRequest(req: ApiRequest, ctx: RunContext): Promise<
     cookieHeader: ctx.cookieHeader,
     remainingMs: ctx.deadline - started,
     refine: req.refine,
+    prefilter,
   });
-  const meta = { appKey: app.key, method: req.method, path: req.path, status: r.status, note: r.note };
+  const meta = { appKey: app.key, method: req.method, path: req.path, status: r.status, note: r.note, listCount: r.listCount };
   return { content: r.content, ...meta, durationMs: Date.now() - started };
 }
 
@@ -150,6 +152,32 @@ function rememberGet(req: ApiRequest, entries: CatalogEntry[] | null, ctx: RunCo
   });
 }
 
+/** 관문 검사(경로·차단 목록·사용법): 통과하면 요청, 아니면 거절 문구. */
+async function checkCall(args: Record<string, unknown>, ctx: RunContext): Promise<{ req: ApiRequest; entries: CatalogEntry[] | null } | string> {
+  const req = validateCall(args);
+  if (typeof req === "string") return req;
+  const entries = await gateCatalog(req.app, ctx);
+  const notListed = entries ? notListedError(entries, req.method, req.path) : null;
+  return notListed ?? { req, entries };
+}
+
+/**
+ * 검색 0건 보완: GET 의 검색용 값으로 목록이 0건이면 그 값만 빼고 한 번 더 부른 뒤 관문이 거른다(한 요청에 한 번).
+ * 재호출도 같은 관문 검사를 거친다. 다시 부르지 않았으면 null, 불렀으면 결과와 기록 행.
+ */
+export async function retryWithoutSearch(req: ApiRequest, args: Record<string, unknown>, first: ToolOutcome, ctx: RunContext): Promise<ToolOutcome | null> {
+  const search = searchQuery(req);
+  if (!search || first.listCount !== 0 || ctx.searchRetried) return null;
+  ctx.searchRetried = true;
+  const base = { appKey: req.app, method: req.method, path: req.path };
+  const checked = await checkCall({ ...args, query: search.rest }, ctx);
+  if (typeof checked === "string") return { ...first, extraLogs: [{ ...base, note: `${SEARCH_RETRY_NOTE}: 관문 거절(${checked})` }] };
+  const r = await executeRequest(checked.req, ctx, searchPrefilter(search.term, checked.req.refine?.listPath));
+  const log = { ...base, status: r.status, durationMs: r.durationMs, note: [SEARCH_RETRY_NOTE, r.note].filter(Boolean).join(", ") };
+  const ok = r.status !== undefined && r.status >= 200 && r.status < 300;
+  return ok ? { ...first, content: r.content, extraLogs: [log] } : { ...first, extraLogs: [log] };
+}
+
 /** 확인 필요 결과에 넣는 요청 요약(method·앱 기준 path·query·body, 300자 이내) */
 export function requestSummary(req: ApiRequest): string {
   const parts = [`${req.method} ${req.path}`];
@@ -170,6 +198,8 @@ async function callApi(args: Record<string, unknown>, ctx: RunContext): Promise<
     const outcome = await executeRequest(req, ctx);
     const ok = outcome.status !== undefined && outcome.status >= 200 && outcome.status < 300;
     if (ok && req.method === "GET") rememberGet(req, entries, ctx);
+    const retried = ok ? await retryWithoutSearch(req, args, outcome, ctx) : null;
+    if (retried) return retried;
     const app = findDevChatApp(req.app);
     if (outcome.status !== 404 || !app) return outcome;
     return { ...outcome, content: withHint(outcome.content, await pathHint(app, req.path, ctx)) };
