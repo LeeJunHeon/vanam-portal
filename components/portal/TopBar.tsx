@@ -50,7 +50,7 @@ export default function TopBar() {
         {/* 우측: 내 할 일(업무 관리) + 화면 테마 + 알림 + 사용자 정보 + 로그아웃 */}
         <div className="flex items-center gap-2 sm:gap-3">
           <TodayButton />
-          <ThemeToggle compact />
+          <ThemeToggle />
           <NotificationBell
             apiUrl="/hr/api/portal-notifications"
             crossOrigin
