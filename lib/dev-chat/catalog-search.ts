@@ -1,6 +1,7 @@
 // API 사용법 목록을 관문에서 다듬어 모델에게 넘긴다(앱 쪽 api-catalog 는 그대로).
 // - 경로 형식 통일: 앱이 base 를 붙여 주는 경로(/translator/api/...)는 base 를 떼서 앱 기준 /api/... 로 바꾼다.
 // - 목록은 전체를 경로순 한 줄씩("GET /api/x — 요약 [관리자]"), keyword 는 맞는 줄을 위로 올릴 뿐 숨기지 않는다.
+// - 같은 요청에서 다시 부르면 짧게: keyword 가 맞는 줄 최대 15줄, 아니면 "method 경로" 만.
 
 const SUMMARY_CHARS = 40;
 const SHORT_SUMMARY_CHARS = 30;
@@ -9,6 +10,8 @@ const LIST_MAX_CHARS = 8000;
 const API_SEGMENT = "/api/";
 const ADMIN_MARK = " [관리자]";
 const SIMILAR_COUNT = 3;
+const REPEAT_HEAD = "이미 받은 목록입니다. 경로를 알면 바로 부르세요(틀리면 관문이 비슷한 경로를 알려 줌).";
+const REPEAT_MAX_LINES = 15;
 
 /** 목록 항목 하나(method 하나당 한 항목) */
 export interface CatalogEntry {
@@ -92,6 +95,18 @@ export function catalogListView(appKey: string, entries: CatalogEntry[], keyword
   const build = (chars: number): string => [head, ...ordered.map((e) => catalogLine(e, chars))].join("\n");
   const full = build(SUMMARY_CHARS);
   return full.length > LIST_MAX_CHARS ? build(SHORT_SUMMARY_CHARS) : full;
+}
+
+/** 같은 요청의 두 번째 목록: keyword 가 맞으면 그 줄(최대 15줄), 아니면 "method 경로" 만(요약 없이). */
+export function catalogRepeatView(appKey: string, entries: CatalogEntry[], keyword?: string): string {
+  const kw = keyword?.trim() ?? "";
+  const { ordered, matched } = orderByKeyword(entries, kw);
+  if (kw && matched > 0) {
+    const shown = ordered.slice(0, Math.min(matched, REPEAT_MAX_LINES));
+    return [REPEAT_HEAD, `[${appKey}] "${kw}" 맞는 ${matched}줄 중 ${shown.length}줄`, ...shown.map((e) => catalogLine(e))].join("\n");
+  }
+  const head = `[${appKey} API ${entries.length}개] 경로만${kw ? ` ("${kw}" 맞는 줄 없음)` : ""}`;
+  return [REPEAT_HEAD, head, ...entries.map((e) => `${e.method} ${e.path}`)].join("\n");
 }
 
 /** 두 경로가 얼마나 비슷한지: 같은 낱말(경로 조각) 수 + 앞에서부터 같은 조각 수. */

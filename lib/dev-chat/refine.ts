@@ -1,6 +1,7 @@
 // call_api 응답 다듬기(관문에서 받은 뒤에만, 앱 요청은 그대로).
 // 순서: where → sort → limit → fields. 결과는 { totalCount, matchedCount, shownCount, items } 로 감싼다.
-// 잘못된 인자는 실패로 보지 않고 "다듬기 안내"로 알려 준다. 없는 필드는 건너뛰고(fields 가 하나도 없으면 데이터 유지) "있는 필드"를 알려 준다.
+// 잘못된 인자는 실패로 보지 않고 "다듬기 안내"로 알려 준다. fields 의 없는 필드는 건너뛰고(하나도 없으면 데이터 유지) "있는 필드"를 알려 준다.
+// where·sort 에 없는 필드가 있으면 거르지 못한 목록을 넘기지 않고 { totalCount, refineError, availableFields, example } 만 준다.
 
 const OPS = new Set(["eq", "ne", "contains", "gte", "lte", "in"]);
 const MAX_LIMIT = 50;
@@ -14,6 +15,7 @@ const FIELD_SAMPLE = 50;
 const KNOWN_SAMPLE = 5;
 const MAX_KNOWN_FIELDS = 40;
 const MISSING_NOTE = "필드 없음";
+const REFINE_ERROR = "조건 필드가 없어 거르지 못했습니다. 있는 필드로 다시 부르세요.";
 
 /** 조건 하나 */
 export interface RefineWhere {
@@ -118,6 +120,8 @@ export function knownFields(rows: unknown[]): string[] {
 interface Guide {
   lines: string[];
   missing: boolean;
+  /** where·sort 에서 없던 필드(하나라도 있으면 목록을 넘기지 않는다) */
+  condMissing: string[];
 }
 
 /** where: 맞는 조건만 적용하고, 잘못된 조건·없는 필드는 건너뛰며 안내에 적는다. */
@@ -131,7 +135,7 @@ function applyWhere(rows: Row[], where: RefineWhere[], g: Guide): { rows: Row[];
   }
   if (missing.length > 0) {
     g.missing = true;
-    g.lines.push(`없는 필드(조건, 건너뜀): ${missing.join(", ")}`);
+    g.condMissing.push(...missing);
   }
   return { rows: rows.filter((r) => valid.every((w) => matches(r, w))), used: valid.length };
 }
@@ -141,7 +145,7 @@ function applySort(rows: Row[], sort: RefineOptions["sort"], g: Guide): Row[] {
   if (!sort || typeof sort.field !== "string") return rows;
   if (missingField(rows, sort.field)) {
     g.missing = true;
-    g.lines.push(`없는 필드(정렬, 건너뜀): ${sort.field}`);
+    g.condMissing.push(sort.field);
     return rows;
   }
   const dir = sort.order === "desc" ? -1 : 1;
@@ -235,16 +239,25 @@ function refineObject(data: unknown, fields: string[], g: Guide): RefineResult {
   return { data: { ...picked, [GUIDE_KEY]: finishGuide(g, [obj]) }, note };
 }
 
+/** where·sort 필드가 없을 때: 항목은 빼고 개수·안내·있는 필드·예시 1건만(예시는 뒤의 shrinkJson 이 줄인다). */
+function refineErrorResult(rows: Row[], g: Guide, fieldCount: number): RefineResult {
+  const data: Row = { totalCount: rows.length, refineError: REFINE_ERROR, availableFields: knownFields(rows) };
+  if (rows.length > 0) data.example = rows[0];
+  const note = `다듬기: 필드 ${fieldCount}, 조건 필드 없음(${g.condMissing.join(", ")}), 전체 ${rows.length} → 0, ${MISSING_NOTE}`;
+  return { data, note };
+}
+
 /** 응답을 다듬는다. 다듬기 인자가 없으면 null. */
 export function refineData(data: unknown, opts: RefineOptions | undefined): RefineResult | null {
   if (!opts) return null;
-  const g: Guide = { lines: [], missing: false };
+  const g: Guide = { lines: [], missing: false, condMissing: [] };
   const fields = opts.fields ?? [];
   const found = locateList(data, opts.listPath, g);
   if (!found) return refineObject(data, fields, g);
   const total = found.rows.length;
   const where = applyWhere(found.rows, opts.where ?? [], g);
   const sorted = applySort(where.rows, opts.sort, g);
+  if (g.condMissing.length > 0) return refineErrorResult(found.rows, g, fields.length);
   const limit = Number.isInteger(opts.limit) && opts.limit! >= 1 && opts.limit! <= MAX_LIMIT ? opts.limit! : undefined;
   if (opts.limit !== undefined && limit === undefined) g.lines.push(`limit 은 1~${MAX_LIMIT} 정수만(무시함)`);
   const limited = limit ? sorted.slice(0, limit) : sorted;

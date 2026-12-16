@@ -2,6 +2,7 @@
 import { appBase, findDevChatApp, type DevChatApp } from "@/lib/dev-chat/apps";
 import {
   catalogListView,
+  catalogRepeatView,
   rawPathOf,
   similarPaths,
   stripBase,
@@ -95,14 +96,18 @@ export function withHint(content: string, hint: string): string {
   return JSON.stringify({ error: content, hint });
 }
 
-/** 목록 모드: 그 앱 API 전체를 한 줄씩(keyword 는 맞는 줄을 위로). */
+/** 목록 모드: 그 앱 API 전체를 한 줄씩(keyword 는 맞는 줄을 위로). 같은 요청에서 다시 부르면 짧게 준다. */
 async function catalogList(app: DevChatApp, args: Record<string, unknown>, ctx: RunContext): Promise<ToolOutcome> {
   const started = Date.now();
   const loaded = await loadCatalogEntries(app, ctx);
   const meta = { appKey: app.key, method: "GET", path: CATALOG_PATH, status: loaded.status ?? 200, durationMs: Date.now() - started };
   if (!loaded.entries) return { content: loaded.error ?? "{}", ...meta };
   const keyword = typeof args.keyword === "string" ? args.keyword : undefined;
-  return { content: catalogListView(app.key, loaded.entries, keyword), ...meta };
+  if (!ctx.catalogListed) ctx.catalogListed = new Set();
+  const repeat = ctx.catalogListed.has(app.key);
+  ctx.catalogListed.add(app.key);
+  const view = repeat ? catalogRepeatView : catalogListView;
+  return { content: view(app.key, loaded.entries, keyword), ...meta };
 }
 
 /** 상세 응답 속 path 값을 앱 기준으로 바꾼다. */
